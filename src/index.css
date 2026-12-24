@@ -1,0 +1,320 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-obsidian: #080b10;
+  --color-obsidian-soft: #0d1117;
+  --color-surface: #121824;
+  --color-surface-elevated: #1c2430;
+  --color-solar-amber: #ff9e2c;
+  --color-solar-soft: #fdba74;
+  --color-solar-gold: #eab308;
+  --color-hydro-cyan: #06b6d4;
+  --color-hydro-teal: #14b8a6;
+  --color-emerald-success: #10b981;
+  --color-alabaster: #f8fafc;
+  --color-alabaster-soft: #f1f5f9;
+  --font-sans: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #f8fafc;
+  --bg-canvas-alt: #f1f5f9;
+  --text-primary: #0f172a;
+  --text-body: #334155;
+  --text-muted: #64748b;
+  --grid-dot: rgba(15, 23, 42, 0.04);
+  --grid-line: rgba(15, 23, 42, 0.032);
+  --card-bg: rgba(255, 255, 255, 0.94);
+  --card-border: rgba(203, 213, 225, 0.9);
+  --card-border-top: rgba(255, 255, 255, 1);
+  --card-shadow:
+    0 4px 24px -2px rgba(15, 23, 42, 0.06),
+    0 1px 2px 0 rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 0 rgba(255, 255, 255, 1);
+  --card-accent-line: rgba(217, 119, 6, 0.28);
+  --slider-track: rgba(15, 23, 42, 0.12);
+  --slider-thumb-amber: #d97706;
+  --slider-thumb-cyan: #0284c7;
+  --slider-ring: #ffffff;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #080b10;
+  --bg-canvas-alt: #0d1117;
+  --text-primary: #f8fafc;
+  --text-body: #cbd5e1;
+  --text-muted: #94a3b8;
+  --grid-dot: rgba(255, 255, 255, 0.045);
+  --grid-line: rgba(255, 255, 255, 0.024);
+  --card-bg: rgba(18, 24, 36, 0.9);
+  --card-border: rgba(255, 255, 255, 0.08);
+  --card-border-top: rgba(255, 255, 255, 0.14);
+  --card-shadow:
+    0 8px 32px 0 rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  --card-accent-line: rgba(245, 158, 11, 0.48);
+  --slider-track: rgba(255, 255, 255, 0.12);
+  --slider-thumb-amber: #ff9e2c;
+  --slider-thumb-cyan: #06b6d4;
+  --slider-ring: #080b10;
+}
+
+html[lang="ar"] body {
+  font-family: var(--font-arabic);
+}
+
+html[lang="en"] body {
+  font-family: var(--font-sans);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Dual-Theme Technical CAD / Blueprint Micro-Grid */
+.cad-grid-bg {
+  background-image:
+    radial-gradient(var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 24px 24px, 96px 96px, 96px 96px;
+}
+
+.cad-dots-subtle {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Dual-Theme Precision Card with Micro-Gradient Top Accent */
+.precision-card {
+  position: relative;
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-top-color: var(--card-border-top);
+  box-shadow: var(--card-shadow);
+}
+
+.precision-card-accent::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--card-accent-line) 50%,
+    transparent 100%
+  );
+  z-index: 2;
+}
+
+/* 3D Perspective Helper for Hero Preview Card */
+@media (min-width: 1024px) {
+  .hero-perspective {
+    perspective: 1100px;
+  }
+  .hero-tilt-card {
+    transform: rotateY(-6deg) rotateX(2deg);
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .hero-tilt-card:hover {
+    transform: rotateY(0deg) rotateX(0deg);
+  }
+}
+
+/* Shimmer CTA Button */
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.shimmer-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 100%
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+  animation: shimmerSweep 3.8s ease-in-out infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Tactile Dual-Theme Precision Linear Range Slider */
+input[type="range"].aqua-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--slider-track);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].aqua-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--slider-thumb-amber);
+  border: 2px solid var(--slider-ring);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22), 0 0 12px rgba(245, 158, 11, 0.45);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
+}
+
+input[type="range"].aqua-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.28), 0 0 16px rgba(245, 158, 11, 0.65);
+}
+
+input[type="range"].aqua-slider.hydro-slider::-webkit-slider-thumb {
+  background: var(--slider-thumb-cyan);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.22), 0 0 12px rgba(6, 182, 212, 0.45);
+}
+
+input[type="range"].aqua-slider.hydro-slider::-webkit-slider-thumb:hover {
+  box-shadow: 0 0 0 5px rgba(6, 182, 212, 0.28), 0 0 16px rgba(6, 182, 212, 0.65);
+}
+
+input[type="range"].aqua-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--slider-thumb-amber);
+  border: 2px solid var(--slider-ring);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22), 0 0 12px rgba(245, 158, 11, 0.45);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].aqua-slider.hydro-slider::-moz-range-thumb {
+  background: var(--slider-thumb-cyan);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.22), 0 0 12px rgba(6, 182, 212, 0.45);
+}
+
+/* Animated Energy & Water Flow Dashes */
+@keyframes dash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes aquaFlowDash {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-dash {
+  animation: dash 1.2s linear infinite;
+}
+
+.animate-flow-dash-slow {
+  animation: aquaFlowDash 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow-dash,
+  .animate-flow-dash-slow,
+  .shimmer-btn::after {
+    animation: none;
+  }
+  .hero-tilt-card {
+    transform: none !important;
+  }
+}
+
+/* Crisp A4 Print CSS — prints ONLY the bankable proposal certificate on white */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  :root,
+  .dark {
+    color-scheme: light !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: auto !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-stage {
+    background: #ffffff !important;
+    background-image: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AquaWatt",
+  "description": "Interactive solar water pumping and farm irrigation engineering calculator for agricultural engineers and students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
