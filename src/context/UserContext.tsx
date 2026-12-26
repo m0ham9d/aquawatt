@@ -1,11 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   BillingCycle,
   GatedFeature,
   hasPlanAccess,
   isSuperAdminEmail,
   isValidEmail,
-  normalizePlan,
   resolveEffectivePlan,
   sanitizeInputText,
   SimulationMode,
@@ -25,32 +24,45 @@ import {
   triggerCsvDownload,
   WhiteLabelConfig,
 } from '../utils/adminStore';
+import {
+  fetchOrCreateUserPlan,
+  isSupabaseConfigured,
+  mapSupabaseUser,
+  supabase,
+} from '../lib/supabase';
 
 export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string;
   company?: string;
   phone?: string;
   provider: 'email' | 'google';
   plan: SubscriptionPlan;
-  billingCycle: BillingCycle;
   createdAt: string;
 }
 
-export interface EmailSignInInput {
-  name: string;
+export interface EmailLinkInput {
+  name?: string;
   email: string;
   company?: string;
   phone?: string;
-  region?: string;
+}
+
+interface AuthActionResult {
+  ok: boolean;
+  error?: string;
 }
 
 interface UserContextValue {
   user: UserProfile | null;
   plan: SubscriptionPlan; // effective plan taking Super-Admin simulation into account
-  storedPlan: SubscriptionPlan;
+  storedPlan: SubscriptionPlan; // authoritative plan loaded from Supabase `profiles`
   billingCycle: BillingCycle;
+  authLoading: boolean;
+  planLoading: boolean;
+  supabaseConfigured: boolean;
   isSuperAdmin: boolean;
   simulationMode: SimulationMode;
   setSimulationMode: (mode: SimulationMode) => void;
@@ -69,10 +81,10 @@ interface UserContextValue {
   openAdminModal: () => void;
   closeAdminModal: () => void;
   canUse: (feature: GatedFeature) => boolean;
-  signInWithEmail: (input: EmailSignInInput) => { ok: boolean; error?: string };
-  signInWithGoogleDemo: (region?: string) => void;
-  signOut: () => void;
-  selectPlan: (plan: SubscriptionPlan, cycle: BillingCycle) => void;
+  signInWithGoogle: () => Promise<AuthActionResult>;
+  signInWithEmailLink: (input: EmailLinkInput) => Promise<AuthActionResult>;
+  signOut: () => Promise<void>;
+  refreshProfilePlan: () => Promise<void>;
   // Admin & Telemetry
   leads: LeadRecord[];
   telemetry: ProjectTelemetry;
@@ -84,79 +96,28 @@ interface UserContextValue {
   applyWhiteLabel: (config: WhiteLabelConfig | null) => void;
 }
 
-const SESSION_KEY = 'aquawatt_user_session_v1';
+const LEGACY_SESSION_KEY = 'aquawatt_user_session_v1';
 const ADMIN_OVERRIDE_KEY = 'aquawatt_admin_override_v1';
 
 const UserContext = createContext<UserContextValue | null>(null);
 
-function loadStoredSession(): {
-  user: UserProfile | null;
-  plan: SubscriptionPlan;
-  billingCycle: BillingCycle;
-  adminOverride: boolean;
-  simulationMode: SimulationMode;
-} {
+function loadAdminOverride(): boolean {
   try {
-    const adminRaw = window.localStorage.getItem(ADMIN_OVERRIDE_KEY);
-    const adminOverride = adminRaw === '1';
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) {
-      return {
-        user: null,
-        plan: 'FREE',
-        billingCycle: 'annual',
-        adminOverride,
-        simulationMode: 'ADMIN',
-      };
-    }
-    const parsed = JSON.parse(raw) as Partial<{
-      user: UserProfile | null;
-      plan: SubscriptionPlan;
-      billingCycle: BillingCycle;
-      simulationMode: SimulationMode;
-    }>;
-    const plan = normalizePlan(parsed.plan);
-    const billingCycle: BillingCycle = parsed.billingCycle === 'monthly' ? 'monthly' : 'annual';
-    const simulationMode: SimulationMode =
-      parsed.simulationMode === 'FREE' ||
-      parsed.simulationMode === 'PRO' ||
-      parsed.simulationMode === 'ENTERPRISE' ||
-      parsed.simulationMode === 'ADMIN'
-        ? parsed.simulationMode
-        : 'ADMIN';
-    const user =
-      parsed.user && typeof parsed.user.email === 'string' && isValidEmail(parsed.user.email)
-        ? {
-            id: sanitizeInputText(parsed.user.id, 40) || 'usr-local',
-            name: sanitizeInputText(parsed.user.name, 60) || 'Engineer',
-            email: sanitizeInputText(parsed.user.email, 120),
-            company: parsed.user.company ? sanitizeInputText(parsed.user.company, 80) : undefined,
-            phone: parsed.user.phone ? sanitizeInputText(parsed.user.phone, 32) : undefined,
-            provider: parsed.user.provider === 'google' ? ('google' as const) : ('email' as const),
-            plan,
-            billingCycle,
-            createdAt: typeof parsed.user.createdAt === 'string' ? parsed.user.createdAt : new Date().toISOString(),
-          }
-        : null;
-    return { user, plan, billingCycle, adminOverride, simulationMode };
+    return window.localStorage.getItem(ADMIN_OVERRIDE_KEY) === '1';
   } catch {
-    return {
-      user: null,
-      plan: 'FREE',
-      billingCycle: 'annual',
-      adminOverride: false,
-      simulationMode: 'ADMIN',
-    };
+    return false;
   }
 }
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
-  const initial = loadStoredSession();
-  const [user, setUser] = useState<UserProfile | null>(initial.user);
-  const [storedPlan, setStoredPlan] = useState<SubscriptionPlan>(initial.plan);
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>(initial.billingCycle);
-  const [adminOverride, setAdminOverride] = useState<boolean>(initial.adminOverride);
-  const [simulationMode, setSimulationModeState] = useState<SimulationMode>(initial.simulationMode);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [storedPlan, setStoredPlan] = useState<SubscriptionPlan>('FREE');
+  const [billingCycle] = useState<BillingCycle>('annual');
+  const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
+  const [planLoading, setPlanLoading] = useState<boolean>(false);
+
+  const [adminOverride, setAdminOverride] = useState<boolean>(() => loadAdminOverride());
+  const [simulationMode, setSimulationModeState] = useState<SimulationMode>('ADMIN');
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
@@ -175,20 +136,27 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     return loadWhiteLabel();
   });
 
+  const activeUserIdRef = useRef<string | null>(null);
+
   const isSuperAdmin = adminOverride || isSuperAdminEmail(user?.email);
   const effectivePlan = resolveEffectivePlan(storedPlan, isSuperAdmin, simulationMode);
 
+  // Clear any legacy local mock session left over from earlier preview builds
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({ user, plan: storedPlan, billingCycle, simulationMode })
-      );
+      window.localStorage.removeItem(LEGACY_SESSION_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem(ADMIN_OVERRIDE_KEY, adminOverride ? '1' : '0');
     } catch {
-      // ignore storage quota errors
+      // ignore storage errors
     }
-  }, [user, storedPlan, billingCycle, simulationMode, adminOverride]);
+  }, [adminOverride]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -255,17 +223,157 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  // Sync Supabase auth session and authoritative `profiles.plan` subscription tier
+  useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let mounted = true;
+
+    const applySessionUser = (
+      sessionUser: Parameters<typeof mapSupabaseUser>[0] | null,
+      announceSignIn: boolean
+    ) => {
+      if (!mounted) return;
+
+      if (!sessionUser) {
+        activeUserIdRef.current = null;
+        setUser(null);
+        setStoredPlan('FREE');
+        setPlanLoading(false);
+        setAuthLoading(false);
+        return;
+      }
+
+      const mapped = mapSupabaseUser(sessionUser);
+      if (!mapped) {
+        activeUserIdRef.current = null;
+        setUser(null);
+        setStoredPlan('FREE');
+        setPlanLoading(false);
+        setAuthLoading(false);
+        return;
+      }
+
+      const isNewSessionUser = activeUserIdRef.current !== mapped.id;
+      activeUserIdRef.current = mapped.id;
+
+      setUser((prev) => ({
+        ...mapped,
+        plan: isNewSessionUser ? 'FREE' : prev?.plan ?? 'FREE',
+      }));
+      setAuthLoading(false);
+      setPlanLoading(true);
+
+      // Defer Supabase table query outside the auth event lock to avoid client deadlocks
+      window.setTimeout(() => {
+        void (async () => {
+          const loadedPlan = await fetchOrCreateUserPlan(sessionUser);
+          if (!mounted || activeUserIdRef.current !== mapped.id) return;
+
+          setStoredPlan(loadedPlan);
+          setPlanLoading(false);
+          setUser((prev) =>
+            prev && prev.id === mapped.id ? { ...prev, plan: loadedPlan } : prev
+          );
+
+          if (isSuperAdminEmail(mapped.email)) {
+            setSimulationModeState('ADMIN');
+          }
+
+          if (announceSignIn && isNewSessionUser) {
+            upsertLead({
+              name: mapped.name,
+              email: mapped.email,
+              company: mapped.company,
+              phone: mapped.phone,
+              status: loadedPlan === 'FREE' ? 'TRIAL' : loadedPlan,
+            });
+            setAuthModalOpen(false);
+            showToast(
+              isSuperAdminEmail(mapped.email)
+                ? 'Super-Admin unlocked! All Enterprise modules & telemetry active.'
+                : `Welcome back, ${mapped.name.split(' ')[0]}!`
+            );
+          }
+        })();
+      }, 0);
+    };
+
+    void supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) {
+          console.warn('Supabase getSession error:', error.message);
+        }
+        applySessionUser(data.session?.user ?? null, false);
+      })
+      .catch(() => {
+        if (mounted) setAuthLoading(false);
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      applySessionUser(session?.user ?? null, event === 'SIGNED_IN');
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [showToast, upsertLead]);
+
+  const refreshProfilePlan = useCallback(async () => {
+    if (!supabase) return;
+    setPlanLoading(true);
+    try {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) {
+        setStoredPlan('FREE');
+        return;
+      }
+      const nextPlan = await fetchOrCreateUserPlan(data.user);
+      setStoredPlan(nextPlan);
+      setUser((prev) => (prev ? { ...prev, plan: nextPlan } : prev));
+    } finally {
+      setPlanLoading(false);
+    }
+  }, []);
+
   const canUse = (feature: GatedFeature) => hasPlanAccess(effectivePlan, feature);
 
-  const signInWithEmail = ({
+  const signInWithGoogle = async (): Promise<AuthActionResult> => {
+    if (!supabase) {
+      return {
+        ok: false,
+        error: 'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+      };
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+      },
+    });
+
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  };
+
+  const signInWithEmailLink = async ({
     name,
     email,
     company,
     phone,
-    region = 'Aswan',
-  }: EmailSignInInput): { ok: boolean; error?: string } => {
-    const cleanEmail = sanitizeInputText(email, 120).toLowerCase();
-    const cleanName = sanitizeInputText(name, 60) || cleanEmail.split('@')[0] || 'Engineer';
+  }: EmailLinkInput): Promise<AuthActionResult> => {
+    const cleanEmail = sanitizeInputText(email, 160).toLowerCase();
+    const cleanName = sanitizeInputText(name ?? '', 80);
     const cleanCompany = sanitizeInputText(company ?? '', 80);
     const cleanPhone = sanitizeInputText(phone ?? '', 32);
 
@@ -273,89 +381,54 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: 'Please enter a valid email address.' };
     }
 
-    const masterBypass = isSuperAdminEmail(cleanEmail);
-    const nextPlan: SubscriptionPlan = masterBypass ? 'ENTERPRISE' : storedPlan;
+    if (!supabase) {
+      return {
+        ok: false,
+        error: 'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+      };
+    }
 
-    const profile: UserProfile = {
-      id: `usr-${Date.now().toString(36)}`,
-      name: masterBypass ? 'Mohamed Magdy' : cleanName,
+    const { error } = await supabase.auth.signInWithOtp({
       email: cleanEmail,
-      company: cleanCompany || (masterBypass ? 'AquaWatt Architecture' : undefined),
-      phone: cleanPhone || (masterBypass ? '+20 112 636 8563' : undefined),
-      provider: 'email',
-      plan: nextPlan,
-      billingCycle,
-      createdAt: new Date().toISOString(),
-    };
+      options: {
+        emailRedirectTo: window.location.origin,
+        data: {
+          ...(cleanName ? { full_name: cleanName } : {}),
+          ...(cleanCompany ? { company: cleanCompany } : {}),
+          ...(cleanPhone ? { phone: cleanPhone } : {}),
+        },
+      },
+    });
 
-    setUser(profile);
-    if (masterBypass) {
-      setStoredPlan('ENTERPRISE');
-      setAdminOverride(true);
-      setSimulationModeState('ADMIN');
+    if (error) {
+      return { ok: false, error: error.message };
     }
 
     upsertLead({
-      name: profile.name,
-      email: profile.email,
-      company: profile.company,
-      phone: profile.phone,
-      region,
-      status: masterBypass ? 'ENTERPRISE' : nextPlan === 'FREE' ? 'TRIAL' : nextPlan,
+      name: cleanName || cleanEmail.split('@')[0] || 'Engineer',
+      email: cleanEmail,
+      company: cleanCompany || undefined,
+      phone: cleanPhone || undefined,
+      status: 'TRIAL',
     });
 
-    setAuthModalOpen(false);
-    showToast(
-      masterBypass
-        ? 'Super-Admin unlocked! All Enterprise modules & telemetry active.'
-        : 'Welcome, Engineer! Project saved to cloud telemetry.'
-    );
+    showToast('Check your email for the secure sign-in link.');
     return { ok: true };
   };
 
-  const signInWithGoogleDemo = (region = 'Aswan') => {
-    const profile: UserProfile = {
-      id: `goog-${Date.now().toString(36)}`,
-      name: 'Eng. Karim Hassan',
-      email: 'karim.hassan@nilesolar.eg',
-      company: 'Nile Solar Pumps',
-      phone: '+20 100 412 8891',
-      provider: 'google',
-      plan: storedPlan,
-      billingCycle,
-      createdAt: new Date().toISOString(),
-    };
-    setUser(profile);
-    upsertLead({
-      name: profile.name,
-      email: profile.email,
-      company: profile.company,
-      phone: profile.phone,
-      region,
-      status: storedPlan === 'FREE' ? 'TRIAL' : storedPlan,
-    });
-    setAuthModalOpen(false);
-    showToast('Welcome, Engineer! Project saved to cloud telemetry.');
-  };
-
-  const signOut = () => {
+  const signOut = async () => {
+    if (supabase) {
+      await supabase.auth.signOut().catch((err) => {
+        console.warn('Supabase signOut error:', err);
+      });
+    }
+    activeUserIdRef.current = null;
     setUser(null);
     setStoredPlan('FREE');
     setAdminOverride(false);
     setSimulationModeState('ADMIN');
     setAdminModalOpen(false);
-  };
-
-  const selectPlan = (nextPlan: SubscriptionPlan, cycle: BillingCycle) => {
-    setStoredPlan(nextPlan);
-    setBillingCycle(cycle);
-    if (isSuperAdmin) {
-      setSimulationModeState(nextPlan);
-    }
-    setUser((prev) => (prev ? { ...prev, plan: nextPlan, billingCycle: cycle } : null));
-    setPricingModalOpen(false);
-    setPricingHighlightFeature(null);
-    showToast(`Plan switched to ${nextPlan} (${cycle}).`);
+    showToast('Signed out.');
   };
 
   const toggleSuperAdminSecret = useCallback(() => {
@@ -363,7 +436,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       const next = !prev;
       if (next) {
         setSimulationModeState('ADMIN');
-        showToast('Super-Admin Simulation Mode activated for Mohamed Magdy.');
+        showToast('Super-Admin Simulation Mode activated.');
       } else {
         setAdminModalOpen(false);
         showToast('Exited Super-Admin Simulation Mode.');
@@ -430,6 +503,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         plan: effectivePlan,
         storedPlan,
         billingCycle,
+        authLoading,
+        planLoading,
+        supabaseConfigured: isSupabaseConfigured,
         isSuperAdmin,
         simulationMode,
         setSimulationMode,
@@ -450,10 +526,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         },
         closeAdminModal: () => setAdminModalOpen(false),
         canUse,
-        signInWithEmail,
-        signInWithGoogleDemo,
+        signInWithGoogle,
+        signInWithEmailLink,
         signOut,
-        selectPlan,
+        refreshProfilePlan,
         leads,
         telemetry,
         trackCalculation,

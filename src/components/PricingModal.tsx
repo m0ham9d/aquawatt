@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Crown, Sparkles, ShieldCheck, Zap, Building2, MessageCircle } from 'lucide-react';
+import {
+  X,
+  Check,
+  Crown,
+  Sparkles,
+  ShieldCheck,
+  Zap,
+  Building2,
+  MessageCircle,
+  ExternalLink,
+} from 'lucide-react';
 import { Lang } from '../utils/i18n';
 import { BillingCycle, GatedFeature, sanitizeExternalUrl, SubscriptionPlan } from '../utils/security';
+import { getConfiguredCheckoutEnv, resolveCheckoutTarget } from '../utils/checkout';
 import { useUser } from '../context/UserContext';
 
 const ENTERPRISE_INVOICE_WA = sanitizeExternalUrl(
@@ -48,6 +59,12 @@ const FEATURE_HIGHLIGHT_TEXT: Record<GatedFeature, { en: string; ar: string; pla
   },
 };
 
+const PROVIDER_LABELS = {
+  lemonsqueezy: { en: 'Lemon Squeezy Checkout', ar: 'الدفع عبر Lemon Squeezy' },
+  paymob: { en: 'Paymob Secure Checkout', ar: 'الدفع عبر Paymob' },
+  whatsapp: { en: 'WhatsApp Invoicing', ar: 'الفوترة عبر واتساب' },
+} as const;
+
 export function PricingModal({ lang }: PricingModalProps) {
   const {
     pricingModalOpen,
@@ -55,7 +72,7 @@ export function PricingModal({ lang }: PricingModalProps) {
     closePricingModal,
     plan: currentPlan,
     billingCycle: storedCycle,
-    selectPlan,
+    user,
   } = useUser();
 
   const isRtl = lang === 'ar';
@@ -76,6 +93,11 @@ export function PricingModal({ lang }: PricingModalProps) {
   }, [pricingModalOpen, closePricingModal]);
 
   const discount = cycle === 'annual' ? 0.8 : 1;
+  const checkoutEnv = getConfiguredCheckoutEnv();
+  const buyer = user ? { userId: user.id, email: user.email } : undefined;
+
+  const proCheckout = resolveCheckoutTarget('PRO', cycle, checkoutEnv, buyer);
+  const enterpriseCheckout = resolveCheckoutTarget('ENTERPRISE', cycle, checkoutEnv, buyer);
 
   const formatPrice = (usdMonthly: number, egpMonthly: number) => {
     if (currency === 'USD') {
@@ -103,6 +125,8 @@ export function PricingModal({ lang }: PricingModalProps) {
     featuresAr: string[];
     ctaEn: string;
     ctaAr: string;
+    checkoutUrl?: string;
+    checkoutProvider?: 'lemonsqueezy' | 'paymob' | 'whatsapp';
   }> = [
     {
       id: 'FREE',
@@ -126,8 +150,8 @@ export function PricingModal({ lang }: PricingModalProps) {
         'تصدير PDF تجريبي بعلامة مائية',
         'جدول كميات للقراءة فقط',
       ],
-      ctaEn: currentPlan === 'FREE' ? 'Current Plan' : 'Switch to Free',
-      ctaAr: currentPlan === 'FREE' ? 'الباقة الحالية' : 'التحويل للمجانية',
+      ctaEn: currentPlan === 'FREE' ? 'Current Plan' : 'Included in Your Plan',
+      ctaAr: currentPlan === 'FREE' ? 'الباقة الحالية' : 'مشمولة في باقتك',
     },
     {
       id: 'PRO',
@@ -154,6 +178,8 @@ export function PricingModal({ lang }: PricingModalProps) {
       ],
       ctaEn: currentPlan === 'PRO' ? 'Current Plan' : 'Upgrade to Pro',
       ctaAr: currentPlan === 'PRO' ? 'الباقة الحالية' : 'الترقية إلى Pro',
+      checkoutUrl: proCheckout.url,
+      checkoutProvider: proCheckout.provider,
     },
     {
       id: 'ENTERPRISE',
@@ -178,10 +204,19 @@ export function PricingModal({ lang }: PricingModalProps) {
         'شارة الدعم الهندسي ذي الأولوية',
         'سير عمل مخصص لمشاريع المقاولات المتعددة',
       ],
-      ctaEn: currentPlan === 'ENTERPRISE' ? 'Current Plan' : 'Activate Enterprise',
-      ctaAr: currentPlan === 'ENTERPRISE' ? 'الباقة الحالية' : 'تفعيل Enterprise',
+      ctaEn: currentPlan === 'ENTERPRISE' ? 'Current Plan' : 'Upgrade to EPC Enterprise',
+      ctaAr: currentPlan === 'ENTERPRISE' ? 'الباقة الحالية' : 'الترقية إلى EPC Enterprise',
+      checkoutUrl: enterpriseCheckout.url,
+      checkoutProvider: enterpriseCheckout.provider,
     },
   ];
+
+  const primaryProviderLabel =
+    proCheckout.provider !== 'whatsapp'
+      ? PROVIDER_LABELS[proCheckout.provider]
+      : enterpriseCheckout.provider !== 'whatsapp'
+      ? PROVIDER_LABELS[enterpriseCheckout.provider]
+      : PROVIDER_LABELS.whatsapp;
 
   return (
     <AnimatePresence>
@@ -215,7 +250,7 @@ export function PricingModal({ lang }: PricingModalProps) {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-widest text-[#D97706] dark:text-[#FF9E2C] font-semibold">
-                    {isRtl ? 'الباقات والترقية' : 'Plans & Entitlements'}
+                    {isRtl ? 'الباقات والترقية' : 'Plans & Subscriptions'}
                   </div>
                   <h2 className="mt-0.5 text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A] dark:text-white">
                     {isRtl ? 'اختر باقة التصميم المناسبة لفريقك' : 'Upgrade Your Solar Engineering Studio'}
@@ -312,6 +347,11 @@ export function PricingModal({ lang }: PricingModalProps) {
                     ? highlight.plan === tier.id
                     : tier.id === 'PRO';
 
+                  const canCheckoutExternally = Boolean(!isCurrent && tier.checkoutUrl);
+
+                  const btnBase =
+                    'mt-6 w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold transition-all';
+
                   return (
                     <div
                       key={tier.id}
@@ -360,7 +400,10 @@ export function PricingModal({ lang }: PricingModalProps) {
                           {isRtl ? tier.tagAr : tier.tagEn}
                         </p>
 
-                        <div className="mt-4 pb-4 border-b border-slate-200/80 dark:border-white/[0.07] flex items-baseline gap-1" dir="ltr">
+                        <div
+                          className="mt-4 pb-4 border-b border-slate-200/80 dark:border-white/[0.07] flex items-baseline gap-1"
+                          dir="ltr"
+                        >
                           <span className="font-mono text-3xl font-bold text-[#0F172A] dark:text-white tabular-nums">
                             {price.amount}
                           </span>
@@ -387,22 +430,37 @@ export function PricingModal({ lang }: PricingModalProps) {
                         </ul>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={isCurrent}
-                        onClick={() => selectPlan(tier.id, cycle)}
-                        className={`mt-6 w-full min-h-[44px] px-4 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer disabled:cursor-default disabled:opacity-70 ${
-                          isCurrent
-                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
-                            : tier.accent === 'enterprise'
-                            ? 'bg-[#0284C7] hover:bg-[#0369A1] dark:bg-[#06B6D4] dark:hover:bg-[#67E8F9] text-white dark:text-[#080B10] shadow-md'
-                            : tier.accent === 'pro'
-                            ? 'shimmer-btn bg-[#D97706] hover:bg-[#B45309] dark:bg-[#FF9E2C] dark:hover:bg-[#FDBA74] text-white dark:text-[#080B10] shadow-md'
-                            : 'bg-white dark:bg-white/[0.08] hover:bg-slate-100 dark:hover:bg-white/[0.14] text-[#0F172A] dark:text-white border border-slate-300 dark:border-white/15'
-                        }`}
-                      >
-                        {isRtl ? tier.ctaAr : tier.ctaEn}
-                      </button>
+                      {canCheckoutExternally ? (
+                        <a
+                          href={tier.checkoutUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${btnBase} cursor-pointer ${
+                            tier.accent === 'enterprise'
+                              ? 'bg-[#0284C7] hover:bg-[#0369A1] dark:bg-[#06B6D4] dark:hover:bg-[#67E8F9] text-white dark:text-[#080B10] shadow-md'
+                              : 'shimmer-btn bg-[#D97706] hover:bg-[#B45309] dark:bg-[#FF9E2C] dark:hover:bg-[#FDBA74] text-white dark:text-[#080B10] shadow-md'
+                          }`}
+                        >
+                          <span>{isRtl ? tier.ctaAr : tier.ctaEn}</span>
+                          {tier.checkoutProvider === 'whatsapp' ? (
+                            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          className={`${btnBase} cursor-default opacity-80 ${
+                            isCurrent
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
+                              : 'bg-white dark:bg-white/[0.06] text-[#64748B] dark:text-slate-400 border border-slate-200 dark:border-white/10'
+                          }`}
+                        >
+                          {isRtl ? tier.ctaAr : tier.ctaEn}
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -431,14 +489,14 @@ export function PricingModal({ lang }: PricingModalProps) {
                 </a>
               </div>
 
-              {/* Integration-ready note */}
+              {/* Checkout verification note */}
               <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>
                     {isRtl
-                      ? 'وضع المعاينة التفاعلية — يتم تفعيل الباقة محلياً وجاهز للربط مع Stripe أو Lemon Squeezy أو Paymob.'
-                      : 'Interactive preview checkout — switches plan instantly in this browser and is ready for Stripe, Lemon Squeezy, or Paymob.'}
+                      ? `بوابة الترقية الحالية: ${primaryProviderLabel.ar} — تتحدث باقتك تلقائياً من جدول profiles في Supabase بعد تأكيد الدفع.`
+                      : `Active checkout route: ${primaryProviderLabel.en} — your plan syncs automatically from Supabase profiles once payment is verified.`}
                   </span>
                 </span>
                 {cycle === 'annual' && (

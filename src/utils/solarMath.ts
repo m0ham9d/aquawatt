@@ -109,7 +109,8 @@ export interface PanelSpec {
   areaM2: number;
   noctC: number;
   gammaPmpPerC: number; // negative e.g. -0.0035
-  betaVocPerC: number; // negative e.g. -0.0029
+  betaVocPerC: number; // negative e.g. -0.0028
+  betaVmpPerC: number; // negative e.g. -0.0035
 }
 
 export const PANEL_SPECS: Record<PanelWattage, PanelSpec> = {
@@ -125,6 +126,7 @@ export const PANEL_SPECS: Record<PanelWattage, PanelSpec> = {
     noctC: 45,
     gammaPmpPerC: -0.0035,
     betaVocPerC: -0.0028,
+    betaVmpPerC: -0.0035,
   },
   600: {
     watt: 600,
@@ -138,6 +140,7 @@ export const PANEL_SPECS: Record<PanelWattage, PanelSpec> = {
     noctC: 45,
     gammaPmpPerC: -0.0034,
     betaVocPerC: -0.0027,
+    betaVmpPerC: -0.0034,
   },
   650: {
     watt: 650,
@@ -151,6 +154,7 @@ export const PANEL_SPECS: Record<PanelWattage, PanelSpec> = {
     noctC: 44,
     gammaPmpPerC: -0.0033,
     betaVocPerC: -0.0026,
+    betaVmpPerC: -0.0033,
   },
 };
 
@@ -289,8 +293,14 @@ export interface SizingResult {
   frictionLossM: number;
   hazenWilliamsLossM: number;
   pipeCFactor: number;
+  pipeDiameterMm: number;
+  pipeVelocityMs: number;
+  pipeVelocityWarning: boolean;
+  pipeInfeasible: boolean;
   dischargeHeadM: number;
+  tdhSubTotalM: number;
   tdhM: number;
+  tdhFormula: string;
   peakPumpHours: number;
   designFlowM3Hr: number;
   hydraulicEnergyKwh: number;
@@ -298,9 +308,12 @@ export interface SizingResult {
   totalDailyEnergyKwh: number;
 
   // Thermal & IEC Cell Physics
+  ambientTempC: number;
   cellTempC: number;
   thermalDeratingKt: number;
+  vmpHotFactor: number;
   vocColdFactor: number;
+  copperResistivityAtTemp: number;
 
   // PV Array
   requiredPvKw: number;
@@ -324,10 +337,15 @@ export interface SizingResult {
 
   // Electrical
   stringVmp: number;
+  stringVmpHot: number;
   stringVoc: number;
+  stringVocHot: number;
   stringVocCold: number;
   totalArrayCurrentA: number;
   cableAreaMm2: number;
+  dcHomerunMeters: number;
+  submersibleCableMeters: number;
+  totalCableMeters: number;
   voltageDropPct: number;
   voltageDropWarning: boolean;
   mpptStatus: 'optimal' | 'low' | 'high';
@@ -351,7 +369,8 @@ export interface SizingResult {
   validation: SafetyValidation;
 }
 
-const COPPER_RESISTIVITY = 0.0175; // Ohm·mm²/m
+const COPPER_RESISTIVITY_20C = 0.0175; // Ohm·mm²/m at 20°C
+const COPPER_TEMP_COEFF = 0.00393; // /°C temperature coefficient of annealed copper
 const CABLE_SIZES_MM2 = [4, 6, 10, 16, 25, 35, 50];
 const CABLE_PRICE_PER_M_EGP: Record<number, number> = {
   4: 75,
@@ -362,6 +381,11 @@ const CABLE_PRICE_PER_M_EGP: Record<number, number> = {
   35: 560,
   50: 785,
 };
+
+export const PUMP_CURVE_DISCLAIMER_EN =
+  "HP estimate only — verify target duty point against the manufacturer's H-Q pump curve datasheet before ordering.";
+export const PUMP_CURVE_DISCLAIMER_AR =
+  'تقدير مبدئي للقدرة (HP) فقط — يجب التحقق من نقطة التشغيل المطلوبة على منحنى الأداء (H-Q) في نشرة المصنّع قبل الطلب.';
 
 const DIESEL_LITERS_PER_KWH = 0.28; // Updated IEC/IEEE diesel genset spec: 0.28 L/kWh
 const DIESEL_ESCALATION_RATE = 0.08; // 8%/yr fuel & maintenance escalation
@@ -375,9 +399,29 @@ function round2(n: number): number {
 }
 
 /**
+ * Temperature-corrected copper resistivity:
+ * R(T) = R_20 * [1 + 0.00393 * (T - 20)]
+ */
+export function computeCopperResistivityAtTemp(ambientTempC: number): number {
+  const tAmb = safeFinite(ambientTempC, 42, -20, 85);
+  return COPPER_RESISTIVITY_20C * (1 + COPPER_TEMP_COEFF * (tAmb - 20));
+}
+
+/**
+ * Pipe internal flow velocity (m/s):
+ * v = Q_m3s / (π * (D_m / 2)²)
+ */
+export function computePipeVelocityMs(flowM3Hr: number, innerDiameterMm: number): number {
+  const qM3s = safeFinite(flowM3Hr, 20, 0.01, 2000) / 3600;
+  const dM = safeFinite(innerDiameterMm, 75, 10, 1000) / 1000;
+  const areaM2 = Math.PI * Math.pow(dM / 2, 2);
+  return round2(qM3s / Math.max(1e-9, areaM2));
+}
+
+/**
  * Hazen-Williams pipe friction head loss (SI units):
- * h_f = 10.67 * (Q / C)^1.852 * (L / d^4.87)
- * where Q is m³/s, L is m, d is inner diameter in m, C = 150 (PVC) or 120 (Steel).
+ * h_f = 10.67 * L * (Q_m3s ^ 1.852) / ((C ^ 1.852) * (D_m ^ 4.87))
+ * where Q_m3s is m³/s, L is m, D_m is inner diameter in m (mm / 1000), C = 150 (PVC) or 120 (Steel).
  */
 export function computeHazenWilliamsLossM(
   flowM3Hr: number,
@@ -387,13 +431,62 @@ export function computeHazenWilliamsLossM(
 ): number {
   const qHr = safeFinite(flowM3Hr, 20, 0.1, 2000);
   const length = safeFinite(pipeLengthM, 100, 1, 5000);
-  const dMm = safeFinite(innerDiameterMm, 75, 20, 500);
+  const dMm = safeFinite(innerDiameterMm, 75, 16, 500);
   const c = safeFinite(cFactor, 150, 80, 160);
 
   const qM3s = qHr / 3600;
   const dM = dMm / 1000;
-  const hf = 10.67 * Math.pow(qM3s / c, 1.852) * (length / Math.pow(dM, 4.87));
-  return round2(Math.min(200, Math.max(0, hf)));
+  const hf =
+    (10.67 * length * Math.pow(qM3s, 1.852)) /
+    (Math.pow(c, 1.852) * Math.pow(dM, 4.87));
+  return round2(Math.min(10000, Math.max(0, hf)));
+}
+
+/**
+ * Formats the exact step-by-step TDH equation string matching the real calculation output.
+ */
+export function formatTdhFormula(
+  inputs: Pick<SizingInputs, 'staticHeadM' | 'drawdownM' | 'frictionLossPct' | 'useHazenWilliams'>,
+  tdhParts: {
+    frictionLossM: number;
+    dischargeHeadM: number;
+    tdhM: number;
+  }
+): string {
+  const s = safeFinite(inputs.staticHeadM, 45, 5, 400);
+  const dd = safeFinite(inputs.drawdownM, 8, 0, 100);
+  const pct = safeFinite(inputs.frictionLossPct, 12, 0, 45);
+  const dh = safeFinite(tdhParts.dischargeHeadM, 0, 0, 100);
+
+  if (inputs.useHazenWilliams) {
+    const base = `${s} + ${dd} + ${tdhParts.frictionLossM.toFixed(2)} (h_f)`;
+    return dh > 0
+      ? `${base} + ${dh} = ${tdhParts.tdhM.toFixed(2)} m`
+      : `${base} = ${tdhParts.tdhM.toFixed(2)} m`;
+  }
+
+  const pctExpr = `(${s} + ${dd}) × (1 + ${pct}%)`;
+  return dh > 0
+    ? `[${pctExpr}] + ${dh} = ${tdhParts.tdhM.toFixed(2)} m`
+    : `${pctExpr} = ${tdhParts.tdhM.toFixed(2)} m`;
+}
+
+/**
+ * Independently evaluates the step-by-step TDH arithmetic from inputs and verifies
+ * the printed formula matches the displayed TDH result within rounding tolerance.
+ */
+export function verifyTdhConsistency(
+  inputs: SizingInputs,
+  result: SizingResult
+): boolean {
+  const s = safeFinite(inputs.staticHeadM, 45, 5, 400);
+  const dd = safeFinite(inputs.drawdownM, 8, 0, 100);
+  const pct = safeFinite(inputs.frictionLossPct, 12, 0, 45);
+  const dh = safeFinite(inputs.dischargeHeadM ?? 0, 0, 0, 100);
+  const evalTdh = inputs.useHazenWilliams
+    ? round2(s + dd + result.hazenWilliamsLossM + dh)
+    : round2((s + dd) * (1 + pct / 100) + dh);
+  return Math.abs(evalTdh - result.tdhM) <= 0.02;
 }
 
 /**
@@ -407,7 +500,7 @@ export function computeCellThermalDerating(
   gammaPmpPerC = -0.0035,
   irradianceWm2 = 800
 ): { cellTempC: number; thermalDeratingKt: number } {
-  const tAmb = safeFinite(ambientTempC, 38, -10, 60);
+  const tAmb = safeFinite(ambientTempC, 42, -10, 60);
   const g = safeFinite(irradianceWm2, 800, 100, 1200);
   const cellTempC = round2(tAmb + ((noctC - 20) / 800) * g);
   const ktRaw = 1 + (cellTempC - 25) * gammaPmpPerC;
@@ -436,8 +529,8 @@ export function calculateSolarPumping(
 
   const regionPreset = REGION_PRESETS.find((r) => r.id === inputs.regionId);
   const ambientTempC = safeFinite(
-    inputs.ambientTempC ?? regionPreset?.ambientTempC ?? 40,
-    40,
+    inputs.ambientTempC ?? regionPreset?.ambientTempC ?? 42,
+    42,
     -10,
     60
   );
@@ -455,6 +548,7 @@ export function calculateSolarPumping(
     panelSpec.gammaPmpPerC,
     800
   );
+  const copperResistivityAtTemp = computeCopperResistivityAtTemp(ambientTempC);
 
   // Peak pumping hours & design flow rate (needed for Hazen-Williams calculation)
   const peakPumpHours = round2(safeFinite(psh * 0.85, 5.2, 4.2, 6.0));
@@ -462,6 +556,7 @@ export function calculateSolarPumping(
 
   // 1. Hydraulics — Total Dynamic Head (Hazen-Williams OR percentage friction mode)
   const totalStaticM = round2(staticHeadM + drawdownM);
+  const pipeVelocityMs = computePipeVelocityMs(designFlowM3Hr, pipeDiameterMm);
   const hazenWilliamsLossM = computeHazenWilliamsLossM(
     designFlowM3Hr,
     pipeLengthM,
@@ -472,8 +567,25 @@ export function calculateSolarPumping(
     ? hazenWilliamsLossM
     : round2(totalStaticM * (frictionLossPct / 100));
 
-  const rawTdhM = totalStaticM + frictionLossM + dischargeHeadM;
-  const tdhM = round2(safeFinite(rawTdhM, 60, 5, 500));
+  const pipeVelocityWarning = Boolean(inputs.useHazenWilliams && pipeVelocityMs > 2.0);
+  const pipeInfeasible = Boolean(
+    inputs.useHazenWilliams &&
+      (pipeVelocityMs > 2.5 || hazenWilliamsLossM > Math.max(totalStaticM * 0.5, 40))
+  );
+
+  const tdhSubTotalM = round2(totalStaticM + frictionLossM);
+  const rawTdhM = tdhSubTotalM + dischargeHeadM;
+  const maxAllowedTdh = inputs.useHazenWilliams ? 10000 : 600;
+  const tdhM = round2(safeFinite(rawTdhM, 60, 5, maxAllowedTdh));
+  const tdhFormula = formatTdhFormula(
+    {
+      staticHeadM,
+      drawdownM,
+      frictionLossPct,
+      useHazenWilliams: inputs.useHazenWilliams,
+    },
+    { frictionLossM, dischargeHeadM, tdhM }
+  );
 
   // Daily Hydraulic Energy: (Q * TDH) / (367 * eff)
   const effDecimal = pumpEfficiencyPct / 100;
@@ -512,20 +624,29 @@ export function calculateSolarPumping(
     COMMERCIAL_VFD_SIZES[COMMERCIAL_VFD_SIZES.length - 1];
   const vfdMarginRatio = round2(vfdSpec.kw / Math.max(0.1, pumpSize.kw));
 
-  // 5. Electrical String Architecture & Cold-Morning Voc Formula
+  // 5. Electrical String Architecture, Cold-Morning Voc & High-Ambient Thermal Derating
   // Voc_cold = N_s * Voc * [1 + (T_min - 25) * Beta_Voc]
-  const vocColdFactor = round2(1 + (minMorningTempC - 25) * panelSpec.betaVocPerC);
+  // Vmp_hot  = N_s * Vmp * [1 + (T_cell - 25) * Beta_Vmp]
+  // R(T_amb) = R_20 * [1 + 0.00393 * (T_amb - 20)]
+  const vocColdFactorRaw = 1 + (minMorningTempC - 25) * panelSpec.betaVocPerC;
+  const vocColdFactor = round2(vocColdFactorRaw);
+  const vmpHotFactorRaw = Math.max(0.65, Math.min(1.15, 1 + (cellTempC - 25) * panelSpec.betaVmpPerC));
+  const vocHotFactorRaw = Math.max(0.65, Math.min(1.15, 1 + (cellTempC - 25) * panelSpec.betaVocPerC));
+  const vmpHotFactor = round2(vmpHotFactorRaw);
+
   const stringVmp = round2(panelsPerString * panelSpec.vmp);
+  const stringVmpHot = round2(stringVmp * vmpHotFactorRaw);
   const stringVoc = round2(panelsPerString * panelSpec.voc);
-  const stringVocCold = round2(stringVoc * vocColdFactor);
+  const stringVocHot = round2(stringVoc * vocHotFactorRaw);
+  const stringVocCold = round2(stringVoc * vocColdFactorRaw);
   const totalArrayCurrentA = round2(stringsCount * panelSpec.imp);
 
   let cableAreaMm2 = CABLE_SIZES_MM2[0];
   let voltageDropPct = 0;
   for (const area of CABLE_SIZES_MM2) {
     const vd =
-      ((2 * cableRunM * COPPER_RESISTIVITY * totalArrayCurrentA) /
-        (area * Math.max(1, stringVmp))) *
+      ((2 * cableRunM * copperResistivityAtTemp * totalArrayCurrentA) /
+        (area * Math.max(1, stringVmpHot))) *
       100;
     cableAreaMm2 = area;
     voltageDropPct = round2(vd);
@@ -536,7 +657,7 @@ export function calculateSolarPumping(
   let mpptStatus: 'optimal' | 'low' | 'high' = 'optimal';
   if (stringVocCold > vfdSpec.maxVocV) {
     mpptStatus = 'high';
-  } else if (stringVmp < vfdSpec.mpptMinV) {
+  } else if (stringVmpHot < vfdSpec.mpptMinV) {
     mpptStatus = 'low';
   }
 
@@ -546,22 +667,35 @@ export function calculateSolarPumping(
   let level: ValidationLevel = 'optimal';
   let score = 98;
 
-  if (tdhM >= 130) {
+  if (pipeInfeasible) {
+    level = 'critical';
+    score -= 24;
+    warningsEn.push(
+      `Undersized ${pipeDiameterMm} mm pipe: velocity ${pipeVelocityMs.toFixed(2)} m/s (> 2.5 m/s) causes ${hazenWilliamsLossM.toFixed(1)} m friction loss — upsize pipe diameter.`
+    );
+    warningsAr.push(
+      `قطر الماسورة (${pipeDiameterMm} مم) غير كافٍ: السرعة ${pipeVelocityMs.toFixed(2)} م/ث (> 2.5 م/ث) وتسبب فقد ${hazenWilliamsLossM.toFixed(1)} م — يجب تكبير القطر.`
+    );
+  } else if (pipeVelocityWarning) {
     level = 'warning';
     score -= 10;
-    warningsEn.push('High dynamic head (≥130 m): verify pump multistage curve and casing rating.');
-    warningsAr.push('رفع ديناميكي مرتفع (≥130 م): تحقق من منحنى المضخة متعددة المراحل.');
-  } else if (tdhM >= 95) {
-    score -= 3;
-    warningsEn.push('Elevated head: confirm borehole pipe pressure class (PN16+).');
-    warningsAr.push('رفع مرتفع نسبياً: تأكد من تحمل المواسير لضغط PN16 فأعلى.');
+    warningsEn.push(
+      `High pipe flow velocity (${pipeVelocityMs.toFixed(2)} m/s > 2.0 m/s limit) in ${pipeDiameterMm} mm pipe — consider larger pipe ID.`
+    );
+    warningsAr.push(
+      `سرعة المياه مرتفعة (${pipeVelocityMs.toFixed(2)} م/ث > 2.0 م/ث) في ماسورة ${pipeDiameterMm} مم — يُنصح بتكبير القطر.`
+    );
   }
 
   if (voltageDropWarning) {
-    level = 'warning';
+    if (level !== 'critical') level = 'warning';
     score -= 12;
-    warningsEn.push(`DC Voltage drop (${voltageDropPct}%) exceeds 2.5% limit — upsize cable cross-section.`);
-    warningsAr.push(`هبوط الجهد (${voltageDropPct}%) يتجاوز حد 2.5% — يُنصح بزيادة مقطع الكابل.`);
+    warningsEn.push(
+      `DC Voltage drop (${voltageDropPct}%) at ${ambientTempC}°C ambient exceeds 2.5% limit — upsize cable cross-section or shorten run.`
+    );
+    warningsAr.push(
+      `هبوط الجهد (${voltageDropPct}%) عند حرارة ${ambientTempC}°م يتجاوز حد 2.5% — يُنصح بزيادة مقطع الكابل أو تقليل المسافة.`
+    );
   } else if (voltageDropPct > 2.0) {
     score -= 3;
   }
@@ -572,10 +706,14 @@ export function calculateSolarPumping(
     warningsEn.push(`Cold-morning string Voc (${stringVocCold} V) exceeds VFD limit (${vfdSpec.maxVocV} V).`);
     warningsAr.push(`جهد الدائرة المفتوحة (${stringVocCold} فولت) يتجاوز الحد الأقصى للعاكس (${vfdSpec.maxVocV} فولت).`);
   } else if (mpptStatus === 'low') {
-    level = 'warning';
+    if (level !== 'critical') level = 'warning';
     score -= 11;
-    warningsEn.push(`String Vmp (${stringVmp} V) sits below optimal VFD MPPT window (${vfdSpec.mpptMinV} V).`);
-    warningsAr.push(`جهد التشغيل (${stringVmp} فولت) أقل من نطاق MPPT الأمثل (${vfdSpec.mpptMinV} فولت).`);
+    warningsEn.push(
+      `Hot-cell string Vmp (${stringVmpHot} V at ${cellTempC}°C) drops below VFD MPPT min (${vfdSpec.mpptMinV} V).`
+    );
+    warningsAr.push(
+      `جهد التشغيل الحراري (${stringVmpHot} فولت عند ${cellTempC}°م) أقل من حد MPPT الأدنى (${vfdSpec.mpptMinV} فولت).`
+    );
   }
 
   if (!inputs.useHazenWilliams && frictionLossPct > 20) {
@@ -583,39 +721,60 @@ export function calculateSolarPumping(
     score -= 7;
     warningsEn.push('Pipe friction loss above 20%: consider larger discharge pipe diameter.');
     warningsAr.push('فقد الاحتكاك بالمواسير يتجاوز 20%: يُنصح بتكبير قطر ماسورة الطرد.');
-  } else if (inputs.useHazenWilliams && hazenWilliamsLossM > totalStaticM * 0.25) {
+  } else if (inputs.useHazenWilliams && !pipeInfeasible && hazenWilliamsLossM > totalStaticM * 0.25) {
     if (level === 'optimal') level = 'warning';
     score -= 7;
     warningsEn.push(`Hazen-Williams friction (${hazenWilliamsLossM} m) is high — consider larger pipe ID.`);
     warningsAr.push(`فقد احتكاك Hazen-Williams مرتفع (${hazenWilliamsLossM} م) — يُنصح بتكبير قطر الماسورة.`);
   }
 
-  const systemHealthScore = Math.max(58, Math.min(98, score));
+  if (!pipeInfeasible && tdhM >= 130) {
+    if (level === 'optimal') level = 'warning';
+    score -= 10;
+    warningsEn.push('High dynamic head (≥130 m): verify pump multistage curve and casing rating.');
+    warningsAr.push('رفع ديناميكي مرتفع (≥130 م): تحقق من منحنى المضخة متعددة المراحل.');
+  } else if (!pipeInfeasible && tdhM >= 95) {
+    score -= 3;
+    warningsEn.push('Elevated head: confirm borehole pipe pressure class (PN16+).');
+    warningsAr.push('رفع مرتفع نسبياً: تأكد من تحمل المواسير لضغط PN16 فأعلى.');
+  }
 
-  const warningTitleEn =
-    mpptStatus === 'low'
-      ? 'Warning: Low String MPPT Voltage'
-      : voltageDropWarning
-      ? 'Warning: DC Voltage Drop > 2.5%'
-      : tdhM >= 130
-      ? 'Warning: High Dynamic Head (TDH)'
-      : 'Warning: Review Pipe Friction Loss';
+  const systemHealthScore = Math.max(40, Math.min(98, score));
 
-  const warningTitleAr =
-    mpptStatus === 'low'
-      ? 'تنبيه: جهد سلسلة MPPT منخفض'
-      : voltageDropWarning
-      ? 'تنبيه: هبوط جهد DC أعلى من 2.5%'
-      : tdhM >= 130
-      ? 'تنبيه: رفع ديناميكي مرتفع (TDH)'
-      : 'تنبيه: راجع فواقد احتكاك المواسير';
+  const warningTitleEn = pipeInfeasible
+    ? 'Critical: Undersized Pipe (High Velocity)'
+    : pipeVelocityWarning
+    ? `Warning: High Pipe Velocity (${pipeVelocityMs.toFixed(2)} m/s)`
+    : mpptStatus === 'low'
+    ? `Warning: Low Hot-Cell MPPT Vmp (${stringVmpHot.toFixed(0)}V)`
+    : voltageDropWarning
+    ? `Warning: DC Voltage Drop > 2.5% (${ambientTempC}°C)`
+    : tdhM >= 130
+    ? 'Warning: High Dynamic Head (TDH)'
+    : 'Warning: Review Pipe Friction Loss';
+
+  const warningTitleAr = pipeInfeasible
+    ? 'حرج: قطر ماسورة غير كافٍ (سرعة عالية)'
+    : pipeVelocityWarning
+    ? `تنبيه: سرعة مياه مرتفعة (${pipeVelocityMs.toFixed(2)} م/ث)`
+    : mpptStatus === 'low'
+    ? `تنبيه: جهد MPPT منخفض حرارياً (${stringVmpHot.toFixed(0)}V)`
+    : voltageDropWarning
+    ? `تنبيه: هبوط جهد DC أعلى من 2.5% (${ambientTempC}°م)`
+    : tdhM >= 130
+    ? 'تنبيه: رفع ديناميكي مرتفع (TDH)'
+    : 'تنبيه: راجع فواقد احتكاك المواسير';
 
   const validation: SafetyValidation =
     level === 'critical'
       ? {
           level,
-          titleEn: 'Action Required: Check Voltage Window',
-          titleAr: 'يتطلب مراجعة: تحقق من نطاق الجهد',
+          titleEn: pipeInfeasible
+            ? `Action Required: Undersized ${pipeDiameterMm} mm Pipe`
+            : 'Action Required: Check Voltage Window',
+          titleAr: pipeInfeasible
+            ? `يتطلب مراجعة: قطر الماسورة ${pipeDiameterMm} مم صغير جداً`
+            : 'يتطلب مراجعة: تحقق من نطاق الجهد',
           detailEn: warningsEn[0],
           detailAr: warningsAr[0],
           warningsEn,
@@ -635,16 +794,19 @@ export function calculateSolarPumping(
           level,
           titleEn: 'Optimal Design Parameters',
           titleAr: 'تصميم هندسي مثالي',
-          detailEn: 'MPPT window, pump margin, and DC voltage drop are all within IEC standards.',
-          detailAr: 'نطاق MPPT وقدرة المضخة وهبوط الجهد جميعها ضمن المعايير القياسية.',
+          detailEn: `MPPT window (${cellTempC}°C cell), pump margin, pipe velocity, and DC voltage drop (${ambientTempC}°C) meet IEC standards.`,
+          detailAr: `نطاق MPPT (${cellTempC}°م خلية) وقدرة المضخة وسرعة المواسير وهبوط الجهد (${ambientTempC}°م) ضمن معايير IEC.`,
           warningsEn,
           warningsAr,
         };
 
-  // 7. Bill of Materials (BOM) — 100% consistent with panelCount, stringsCount, pump, vfd
+  // 7. Bill of Materials (BOM) — 100% consistent with combiner-to-VFD homerun topology
+  // Do NOT multiply main DC homerun distance by stringsCount (combiner aggregates strings into 1 +/- pair).
   const mountingUnitCost = Math.round(panelSpec.watt * 2.45);
   const combinerCost = 6500 + stringsCount * 3200;
-  const totalCableMeters = Math.round(cableRunM * 2 * stringsCount + (staticHeadM + 15));
+  const dcHomerunMeters = Math.round(cableRunM * 2);
+  const submersibleCableMeters = Math.round(staticHeadM + drawdownM + 5);
+  const totalCableMeters = dcHomerunMeters + submersibleCableMeters;
   const cableUnitPrice = CABLE_PRICE_PER_M_EGP[cableAreaMm2] ?? 170;
   const installAndEarthingCost = Math.round(14000 + panelCount * 650 + pumpSize.kw * 1200);
 
@@ -706,8 +868,14 @@ export function calculateSolarPumping(
       category: 'protection',
       nameEn: `DC Combiner Box & Surge Protection (${stringsCount}-in / 1-out)`,
       nameAr: `لوحة تجميع وحماية DC (${stringsCount} مدخل / 1 مخرج)`,
-      specEn: `1000V DC Breaker · Type II SPD · gPV String Fuses`,
-      specAr: `قاطع 1000 فولت DC · مانع صواعق Type II · فيوزات gPV`,
+      specEn:
+        stringsCount > 1
+          ? `1000V DC Breaker · Type II SPD · gPV Fuses (${stringsCount}× string leads incl.)`
+          : `1000V DC Breaker · Type II SPD · gPV String Fuses`,
+      specAr:
+        stringsCount > 1
+          ? `قاطع 1000 فولت DC · مانع صواعق Type II · فيوزات gPV (تشمل توصيلات ${stringsCount} سلاسل)`
+          : `قاطع 1000 فولت DC · مانع صواعق Type II · فيوزات gPV`,
       qty: 1,
       unitEn: 'box',
       unitAr: 'لوحة',
@@ -719,8 +887,8 @@ export function calculateSolarPumping(
       category: 'cabling',
       nameEn: `UV Solar DC & Submersible Copper Cable (${cableAreaMm2} mm²)`,
       nameAr: `كابلات نحاس شمسية DC وغاطسة (${cableAreaMm2} مم²)`,
-      specEn: `${cableRunM} m array run · ${voltageDropPct.toFixed(2)}% voltage drop`,
-      specAr: `مسافة ${cableRunM} م · هبوط جهد ${voltageDropPct.toFixed(2)}%`,
+      specEn: `${cableRunM}m × 2 homerun (${dcHomerunMeters}m) + ${submersibleCableMeters}m drop · ${voltageDropPct.toFixed(2)}% ΔV @ ${ambientTempC}°C`,
+      specAr: `${cableRunM}م × 2 رئيسي (${dcHomerunMeters}م) + ${submersibleCableMeters}م بئر · هبوط ${voltageDropPct.toFixed(2)}% عند ${ambientTempC}°م`,
       qty: totalCableMeters,
       unitEn: 'm',
       unitAr: 'م',
@@ -828,16 +996,25 @@ export function calculateSolarPumping(
     frictionLossM,
     hazenWilliamsLossM,
     pipeCFactor,
+    pipeDiameterMm,
+    pipeVelocityMs,
+    pipeVelocityWarning,
+    pipeInfeasible,
     dischargeHeadM,
+    tdhSubTotalM,
     tdhM,
+    tdhFormula,
     peakPumpHours,
     designFlowM3Hr,
     hydraulicEnergyKwh,
     auxEnergyKwh,
     totalDailyEnergyKwh,
+    ambientTempC,
     cellTempC,
     thermalDeratingKt,
+    vmpHotFactor,
     vocColdFactor,
+    copperResistivityAtTemp: Math.round(copperResistivityAtTemp * 100000) / 100000,
     requiredPvKw,
     rawPanelCount,
     panelCount,
@@ -855,10 +1032,15 @@ export function calculateSolarPumping(
     vfdMarginRatio,
     vfdSpec,
     stringVmp,
+    stringVmpHot,
     stringVoc,
+    stringVocHot,
     stringVocCold,
     totalArrayCurrentA,
     cableAreaMm2,
+    dcHomerunMeters,
+    submersibleCableMeters,
+    totalCableMeters,
     voltageDropPct,
     voltageDropWarning,
     mpptStatus,

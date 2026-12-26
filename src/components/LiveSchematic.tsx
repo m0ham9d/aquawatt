@@ -36,10 +36,10 @@ export function LiveSchematic({ lang, result, compact = false }: LiveSchematicPr
       accent: 'amber',
       Icon: Sun,
       tooltip: [
-        { label: 'Vmp / Voc', value: `${result.stringVmp.toFixed(0)}V / ${result.stringVoc.toFixed(0)}V` },
+        { label: `Vmp (${result.cellTempC.toFixed(0)}°C)`, value: `${result.stringVmpHot.toFixed(0)} V`, tone: result.mpptStatus === 'low' ? 'text-amber-600 dark:text-amber-400' : undefined },
+        { label: 'STC Vmp / Voc', value: `${result.stringVmp.toFixed(0)}V / ${result.stringVoc.toFixed(0)}V` },
         { label: isAr ? 'Voc بارد' : 'Cold Voc', value: `${result.stringVocCold.toFixed(0)} V`, tone: vocSafe ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' },
         { label: isAr ? 'التيار الكلي' : 'Array Imp', value: `${result.totalArrayCurrentA.toFixed(1)} A` },
-        { label: isAr ? 'المساحة' : 'Footprint', value: `${result.arrayAreaM2.toFixed(1)} m²` },
       ],
     },
     {
@@ -53,7 +53,7 @@ export function LiveSchematic({ lang, result, compact = false }: LiveSchematicPr
         { label: isAr ? 'حالة MPPT' : 'MPPT Window', value: result.mpptStatus.toUpperCase(), tone: result.mpptStatus === 'optimal' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' },
         { label: isAr ? 'أقصى جهد' : 'Max Voc', value: `${result.vfdSpec.maxVocV} V` },
         { label: isAr ? 'كابل DC' : 'DC Cable', value: `${result.cableAreaMm2} mm² Cu` },
-        { label: isAr ? 'هبوط الجهد' : 'ΔV Drop', value: `${result.voltageDropPct.toFixed(2)}%`, tone: result.voltageDropPct <= 2.5 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' },
+        { label: `ΔV @ ${result.ambientTempC}°C`, value: `${result.voltageDropPct.toFixed(2)}%`, tone: result.voltageDropPct <= 2.5 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' },
       ],
     },
     {
@@ -137,7 +137,7 @@ export function LiveSchematic({ lang, result, compact = false }: LiveSchematicPr
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
           <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#121824] border border-slate-200 dark:border-white/10 text-[#B45309] dark:text-[#FDBA74] font-semibold tabular-nums">
-            Vmp {result.stringVmp.toFixed(0)}V
+            Vmp {result.stringVmpHot.toFixed(0)}V@{result.cellTempC.toFixed(0)}°C
           </span>
           <span
             className={`px-2 py-0.5 rounded-md bg-white dark:bg-[#121824] border border-slate-200 dark:border-white/10 font-semibold tabular-nums ${

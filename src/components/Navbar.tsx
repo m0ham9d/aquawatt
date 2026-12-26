@@ -48,7 +48,12 @@ export function Navbar({
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const { user, plan, openAuthModal, openPricingModal, signOut } = useUser();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatarUrl]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -173,9 +178,19 @@ export function Navbar({
                 aria-label={user.name}
                 className="inline-flex items-center gap-1.5 px-1.5 pe-2.5 h-8 rounded-full bg-slate-100 dark:bg-white/[0.07] border border-slate-200 dark:border-white/10 hover:border-[#0284C7]/50 dark:hover:border-[#06B6D4]/45 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span className="w-5.5 h-5.5 rounded-full bg-[#0F172A] dark:bg-[#FF9E2C] text-white dark:text-[#080B10] font-mono text-[10px] font-bold flex items-center justify-center">
-                  {initials}
-                </span>
+                {user.avatarUrl && !avatarFailed ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                    className="w-5.5 h-5.5 rounded-full object-cover border border-slate-300/70 dark:border-white/20 shrink-0"
+                  />
+                ) : (
+                  <span className="w-5.5 h-5.5 rounded-full bg-[#0F172A] dark:bg-[#FF9E2C] text-white dark:text-[#080B10] font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                    {initials}
+                  </span>
+                )}
                 <span className="hidden xl:inline text-[11.5px] font-semibold text-[#0F172A] dark:text-white max-w-[92px] truncate">
                   {displayFirstName}
                 </span>
@@ -199,16 +214,31 @@ export function Navbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.97 }}
                   transition={{ duration: 0.16 }}
-                  className={`absolute top-10 z-50 w-56 rounded-2xl bg-white/95 dark:bg-[#0D1117]/95 backdrop-blur-xl border border-slate-200 dark:border-white/12 shadow-2xl p-2 ${
+                  className={`absolute top-10 z-50 w-60 rounded-2xl bg-white/95 dark:bg-[#0D1117]/95 backdrop-blur-xl border border-slate-200 dark:border-white/12 shadow-2xl p-2 ${
                     isRtl ? 'left-0' : 'right-0'
                   }`}
                 >
-                  <div className="px-3 py-2 border-b border-slate-200/80 dark:border-white/[0.08]">
-                    <div className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
-                      {user.name}
-                    </div>
-                    <div className="font-mono text-[10px] text-[#64748B] dark:text-slate-400 truncate mt-0.5">
-                      {user.email}
+                  <div className="px-3 py-2 border-b border-slate-200/80 dark:border-white/[0.08] flex items-center gap-2.5">
+                    {user.avatarUrl && !avatarFailed ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt={user.name}
+                        referrerPolicy="no-referrer"
+                        onError={() => setAvatarFailed(true)}
+                        className="w-8 h-8 rounded-full object-cover border border-slate-300/70 dark:border-white/20 shrink-0"
+                      />
+                    ) : (
+                      <span className="w-8 h-8 rounded-full bg-[#0F172A] dark:bg-[#FF9E2C] text-white dark:text-[#080B10] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                        {initials}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
+                        {user.name}
+                      </div>
+                      <div className="font-mono text-[10px] text-[#64748B] dark:text-slate-400 truncate mt-0.5">
+                        {user.email}
+                      </div>
                     </div>
                   </div>
                   <button
@@ -226,7 +256,7 @@ export function Navbar({
                     type="button"
                     onClick={() => {
                       setAccountOpen(false);
-                      signOut();
+                      void signOut();
                     }}
                     className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
                   >

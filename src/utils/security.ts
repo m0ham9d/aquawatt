@@ -110,8 +110,27 @@ export function isPaidPlan(plan: SubscriptionPlan): boolean {
   return plan === 'PRO' || plan === 'ENTERPRISE';
 }
 
+/** Validate remote avatar URLs to strictly permit https: scheme (blocks javascript: and data:). */
+export function sanitizeAvatarUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 512) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function normalizePlan(raw: unknown): SubscriptionPlan {
-  if (raw === 'PRO' || raw === 'ENTERPRISE' || raw === 'FREE') return raw;
+  if (typeof raw !== 'string') return 'FREE';
+  const normalized = raw.trim().toUpperCase();
+  if (normalized === 'PRO') return 'PRO';
+  if (normalized === 'ENTERPRISE') return 'ENTERPRISE';
   return 'FREE';
 }
 

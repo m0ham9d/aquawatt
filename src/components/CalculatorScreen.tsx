@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
@@ -22,6 +22,8 @@ import {
   DEFAULT_INPUTS,
   PanelWattage,
   PipeMaterial,
+  PUMP_CURVE_DISCLAIMER_AR,
+  PUMP_CURVE_DISCLAIMER_EN,
   REGION_PRESETS,
   RegionId,
   SizingInputs,
@@ -82,9 +84,17 @@ function TactileScrubber({
   isRtl = false,
 }: TactileScrubberProps) {
   const [dragging, setDragging] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
   const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
   const litSegments = Math.max(1, Math.round((pct / 100) * LED_SEGMENTS));
   const decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0;
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(value));
+    }
+  }, [value, focused]);
 
   const clampStep = (next: number) => {
     const rounded = Number(next.toFixed(decimals));
@@ -143,10 +153,24 @@ function TactileScrubber({
               min={min}
               max={max}
               step={step}
-              value={value}
-              onChange={(e) => {
-                const parsed = parseFloat(e.target.value);
+              value={draft}
+              onFocus={() => setFocused(true)}
+              onBlur={() => {
+                setFocused(false);
+                const parsed = parseFloat(draft);
                 if (!Number.isNaN(parsed)) {
+                  const clamped = clampStep(parsed);
+                  setDraft(String(clamped));
+                  onChange(clamped);
+                } else {
+                  setDraft(String(value));
+                }
+              }}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setDraft(raw);
+                const parsed = parseFloat(raw);
+                if (!Number.isNaN(parsed) && parsed >= min && parsed <= max) {
                   onChange(clampStep(parsed));
                 }
               }}
@@ -466,7 +490,7 @@ export function CalculatorScreen({
             {lang === 'ar' ? 'الرفع TDH' : 'Total Head'}
           </div>
           <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-bold text-[#0284C7] dark:text-[#06B6D4] leading-none" dir="ltr">
-            <AnimatedNumber value={result.tdhM} decimals={1} />
+            <AnimatedNumber value={result.tdhM} decimals={2} />
             <span className="text-sm sm:text-base font-semibold text-[#0369A1] dark:text-[#67E8F9] ms-1">m</span>
           </div>
           <div className="mt-1.5 font-mono text-[11px] text-[#64748B] dark:text-slate-500 tabular-nums" dir="ltr">
@@ -475,11 +499,38 @@ export function CalculatorScreen({
         </div>
       </div>
 
+      {/* Prominent Pump Curve Verification Disclaimer */}
+      <div className="rounded-xl bg-amber-50/90 dark:bg-[#FF9E2C]/10 border border-amber-200/90 dark:border-[#FF9E2C]/30 px-3 py-2 flex items-start gap-2 text-[11px] leading-snug text-[#92400E] dark:text-[#FDBA74]">
+        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D97706] dark:text-[#FF9E2C]" />
+        <span>
+          <strong className="font-mono uppercase tracking-wide me-1">
+            {lang === 'ar' ? `نقطة التشغيل (${result.designFlowM3Hr.toFixed(1)} م³/س @ ${result.tdhM.toFixed(1)} م):` : `Duty (${result.designFlowM3Hr.toFixed(1)} m³/h @ ${result.tdhM.toFixed(1)} m):`}
+          </strong>
+          {lang === 'ar' ? PUMP_CURVE_DISCLAIMER_AR : PUMP_CURVE_DISCLAIMER_EN}
+        </span>
+      </div>
+
       {/* Compact Interactive Live Schematic */}
       <LiveSchematic lang={lang} result={result} compact />
 
       {/* Electrical Safety Matrix */}
       <div className="grid grid-cols-3 gap-2 font-mono text-[10.5px]">
+        <div
+          className={`px-2.5 py-2 rounded-xl border ${
+            result.mpptStatus === 'optimal'
+              ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25 text-emerald-800 dark:text-emerald-400'
+              : result.mpptStatus === 'high'
+              ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/25 text-rose-800 dark:text-rose-400'
+              : 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/25 text-[#B45309] dark:text-amber-400'
+          }`}
+        >
+          <div className="text-[9px] uppercase text-[#64748B] dark:text-slate-400">
+            Vmp@{result.cellTempC.toFixed(0)}°C
+          </div>
+          <div className="font-bold tabular-nums mt-0.5" dir="ltr">
+            {result.stringVmpHot.toFixed(0)}V
+          </div>
+        </div>
         <div
           className={`px-2.5 py-2 rounded-xl border ${
             vocSafe
@@ -492,12 +543,6 @@ export function CalculatorScreen({
             {result.stringVocCold.toFixed(0)}V
           </div>
         </div>
-        <div className="px-2.5 py-2 rounded-xl border bg-[#F8FAFC] dark:bg-white/[0.04] border-slate-200 dark:border-white/[0.08] text-[#0F172A] dark:text-slate-200">
-          <div className="text-[9px] uppercase text-[#64748B] dark:text-slate-400">DC Cable</div>
-          <div className="font-bold tabular-nums mt-0.5" dir="ltr">
-            {result.cableAreaMm2} mm²
-          </div>
-        </div>
         <div
           className={`px-2.5 py-2 rounded-xl border ${
             vdOk
@@ -505,7 +550,9 @@ export function CalculatorScreen({
               : 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/25 text-[#B45309] dark:text-amber-400'
           }`}
         >
-          <div className="text-[9px] uppercase text-[#64748B] dark:text-slate-400">ΔV Drop</div>
+          <div className="text-[9px] uppercase text-[#64748B] dark:text-slate-400">
+            ΔV@{result.ambientTempC}°C
+          </div>
           <div className="font-bold tabular-nums mt-0.5" dir="ltr">
             {result.voltageDropPct.toFixed(2)}%
           </div>
@@ -522,14 +569,22 @@ export function CalculatorScreen({
           <AlertTriangle className="w-4 h-4 text-[#D97706] dark:text-amber-400 shrink-0 mt-0.5" />
         )}
         <span className="text-[#334155] dark:text-slate-300">
-          {result.voltageDropWarning
+          {result.pipeInfeasible || result.pipeVelocityWarning
             ? lang === 'ar'
-              ? `تحذير هبوط الجهد DC: ${result.voltageDropPct.toFixed(2)}% يتجاوز الحد الدقيق (2.5%). يوصى بزيادة مقطع الكابل.`
-              : `DC Voltage Drop alert: ${result.voltageDropPct.toFixed(2)}% exceeds 2.5% precision limit. Upsize DC cable.`
+              ? result.validation.detailAr
+              : result.validation.detailEn
+            : result.voltageDropWarning
+            ? lang === 'ar'
+              ? `تحذير هبوط الجهد DC عند ${result.ambientTempC}°م: ${result.voltageDropPct.toFixed(2)}% يتجاوز الحد (2.5%). يوصى بزيادة مقطع الكابل (${result.cableAreaMm2} مم²).`
+              : `DC Voltage Drop alert at ${result.ambientTempC}°C: ${result.voltageDropPct.toFixed(2)}% exceeds 2.5% limit (cable: ${result.cableAreaMm2} mm²).`
+            : result.mpptStatus === 'low'
+            ? lang === 'ar'
+              ? `تنبيه MPPT حراري: Vmp عند ${result.cellTempC.toFixed(0)}°م (${result.stringVmpHot.toFixed(0)}V) أقل من حد العاكس (${result.vfdSpec.mpptMinV}V).`
+              : `MPPT alert at ${result.cellTempC.toFixed(0)}°C cell temp: Vmp_hot (${result.stringVmpHot.toFixed(0)}V) drops below VFD min (${result.vfdSpec.mpptMinV}V).`
             : isOptimal
             ? lang === 'ar'
-              ? 'نطاق MPPT وقدرة المضخة وهبوط الجهد (≤2.5%) مطابقة لمعايير IEC.'
-              : 'MPPT window, pump margin & DC voltage drop (≤2.5%) within IEC limits.'
+              ? `نطاق MPPT (${result.cellTempC.toFixed(0)}°م خلية) وقدرة المضخة وهبوط الجهد (≤2.5% عند ${result.ambientTempC}°م) مطابقة لمعايير IEC.`
+              : `MPPT (${result.cellTempC.toFixed(0)}°C cell), pump margin & DC drop (≤2.5% @ ${result.ambientTempC}°C) within IEC limits.`
             : lang === 'ar'
             ? result.validation.titleAr
             : result.validation.titleEn}
@@ -728,7 +783,7 @@ export function CalculatorScreen({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <TactileScrubber
                       id="input-ambient-temp"
-                      label={lang === 'ar' ? 'حرارة الجو القصوى' : 'Ambient Peak Temp'}
+                      label={lang === 'ar' ? 'حرارة الجو / الخلايا' : 'Ambient / Cell Temp (°C)'}
                       value={inputs.ambientTempC ?? 42}
                       min={15}
                       max={55}
@@ -756,12 +811,39 @@ export function CalculatorScreen({
                       T_cell: <strong className="text-[#0F172A] dark:text-white">{result.cellTempC.toFixed(1)}°C</strong>
                     </span>
                     <span className="text-[#64748B] dark:text-slate-400">
-                      k_t (IEC): <strong className="text-[#D97706] dark:text-[#FF9E2C]">{result.thermalDeratingKt.toFixed(2)}</strong>
+                      Vmp_hot:{' '}
+                      <strong
+                        className={
+                          result.mpptStatus === 'low'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-[#0F172A] dark:text-white'
+                        }
+                      >
+                        {result.stringVmpHot.toFixed(0)}V
+                      </strong>{' '}
+                      <span className="text-[10px]">(STC {result.stringVmp.toFixed(0)}V)</span>
                     </span>
                     <span className="text-[#64748B] dark:text-slate-400">
-                      Voc_cold ×<strong className="text-[#0284C7] dark:text-[#06B6D4]">{result.vocColdFactor.toFixed(3)}</strong> ({result.stringVocCold.toFixed(0)}V)
+                      R_Cu:{' '}
+                      <strong className="text-[#D97706] dark:text-[#FF9E2C]">
+                        {result.copperResistivityAtTemp.toFixed(4)}
+                      </strong>{' '}
+                      Ω·mm²/m
+                    </span>
+                    <span className="text-[#64748B] dark:text-slate-400">
+                      Voc_cold: <strong className="text-[#0284C7] dark:text-[#06B6D4]">{result.stringVocCold.toFixed(0)}V</strong>
                     </span>
                   </div>
+                  {result.mpptStatus === 'low' && (
+                    <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-3 py-2 flex items-start gap-2 text-[11px] text-[#92400E] dark:text-amber-300">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D97706] dark:text-amber-400" />
+                      <span>
+                        {lang === 'ar'
+                          ? `تحذير MPPT عند ${result.ambientTempC}°م (خلية ${result.cellTempC.toFixed(1)}°م): جهد Vmp انخفض إلى ${result.stringVmpHot.toFixed(1)}V أقل من الحد الأدنى للعاكس (${result.vfdSpec.mpptMinV}V).`
+                          : `MPPT Window Warning at ${result.ambientTempC}°C ambient (${result.cellTempC.toFixed(1)}°C cell): derated Vmp_hot (${result.stringVmpHot.toFixed(1)}V) falls below VFD MPPT min (${result.vfdSpec.mpptMinV}V).`}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </CollapsibleModule>
             </div>
@@ -843,11 +925,25 @@ export function CalculatorScreen({
                 <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0D1117] border border-slate-200/80 dark:border-white/[0.08] p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
+                      <div className="text-xs font-bold text-[#0F172A] dark:text-white flex flex-wrap items-center gap-2">
                         <span>{lang === 'ar' ? 'معادلة Hazen-Williams الدقيقة' : 'Exact Hazen-Williams Pipe Friction'}</span>
                         <span className="font-mono text-[10px] font-semibold text-[#0284C7] dark:text-[#06B6D4] tabular-nums" dir="ltr">
                           h_f = {result.frictionLossM.toFixed(2)} m
                         </span>
+                        {inputs.useHazenWilliams && (
+                          <span
+                            dir="ltr"
+                            className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold tabular-nums border ${
+                              result.pipeInfeasible
+                                ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-700 dark:text-rose-300'
+                                : result.pipeVelocityWarning
+                                ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/35 text-[#B45309] dark:text-amber-300'
+                                : 'bg-emerald-50 dark:bg-emerald-500/12 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            v = {result.pipeVelocityMs.toFixed(2)} m/s
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
                         {lang === 'ar'
@@ -945,9 +1041,34 @@ export function CalculatorScreen({
                           onChange={(v) => update('dischargeHeadM', v)}
                         />
                       </div>
+                      {(result.pipeInfeasible || result.pipeVelocityWarning) && (
+                        <div
+                          role="alert"
+                          className={`rounded-xl border px-3 py-2 flex items-start gap-2 text-[11px] leading-snug ${
+                            result.pipeInfeasible
+                              ? 'bg-rose-50 dark:bg-rose-500/12 border-rose-200 dark:border-rose-500/35 text-rose-800 dark:text-rose-200'
+                              : 'bg-amber-50 dark:bg-amber-500/12 border-amber-200 dark:border-amber-500/35 text-[#92400E] dark:text-amber-200'
+                          }`}
+                        >
+                          {result.pipeInfeasible ? (
+                            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                          ) : (
+                            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706] dark:text-amber-400" />
+                          )}
+                          <span>
+                            {lang === 'ar'
+                              ? result.pipeInfeasible
+                                ? `تحذير حرج: ماسورة ${result.pipeDiameterMm} مم غير مجدية عملياً — سرعة التدفق ${result.pipeVelocityMs.toFixed(2)} م/ث (> 2.5 م/ث) وتسبب فقد احتكاك ${result.hazenWilliamsLossM.toFixed(2)} م. يرجى تكبير القطر فوراً.`
+                                : `تنبيه: سرعة التدفق ${result.pipeVelocityMs.toFixed(2)} م/ث تتجاوز الحد الموصى به (2.0 م/ث). يُنصح بتكبير قطر الماسورة لتقليل الفواقد.`
+                              : result.pipeInfeasible
+                              ? `Infeasible Pipe Size: ${result.pipeDiameterMm} mm pipe yields ${result.pipeVelocityMs.toFixed(2)} m/s velocity (> 2.5 m/s) and ${result.hazenWilliamsLossM.toFixed(2)} m friction loss. Upsize pipe diameter immediately.`
+                              : `High Velocity Warning: ${result.pipeVelocityMs.toFixed(2)} m/s exceeds recommended 2.0 m/s limit. Consider a larger pipe diameter to reduce friction loss.`}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <div className="pt-2 border-t border-slate-200/80 dark:border-white/[0.06]">
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <TactileScrubber
                         id="input-friction"
                         sliderId="slider-friction"
@@ -962,8 +1083,28 @@ export function CalculatorScreen({
                         isRtl={isRtl}
                         onChange={(v) => update('frictionLossPct', v)}
                       />
+                      <TactileScrubber
+                        id="input-discharge-head"
+                        label={lang === 'ar' ? 'ضغط الطرد' : 'Discharge Head'}
+                        value={inputs.dischargeHeadM ?? 0}
+                        min={0}
+                        max={60}
+                        step={1}
+                        unit="m"
+                        tone="cyan"
+                        isRtl={isRtl}
+                        onChange={(v) => update('dischargeHeadM', v)}
+                      />
                     </div>
                   )}
+
+                  {/* Exact TDH Step-by-Step Readout (matches PDF Certificate verbatim) */}
+                  <div className="pt-2.5 border-t border-slate-200/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums" dir="ltr">
+                    <span className="text-[#64748B] dark:text-slate-400">TDH Formula:</span>
+                    <span className="font-semibold text-[#0284C7] dark:text-[#67E8F9]">
+                      {result.tdhFormula}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

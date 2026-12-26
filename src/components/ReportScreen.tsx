@@ -21,7 +21,14 @@ import {
 } from 'lucide-react';
 import { Lang, TRANSLATIONS } from '../utils/i18n';
 import { ReportSettings } from '../utils/storage';
-import { formatEgp, REGION_PRESETS, SizingInputs, SizingResult } from '../utils/solarMath';
+import {
+  formatEgp,
+  PUMP_CURVE_DISCLAIMER_AR,
+  PUMP_CURVE_DISCLAIMER_EN,
+  REGION_PRESETS,
+  SizingInputs,
+  SizingResult,
+} from '../utils/solarMath';
 import { sanitizeExternalUrl, sanitizeInputText, sanitizeLogoDataUrl } from '../utils/security';
 import { useUser } from '../context/UserContext';
 import { AquaWattLogo } from './AquaWattLogo';
@@ -600,6 +607,16 @@ export function ReportScreen({
               </div>
             </section>
 
+            {/* Pump Curve Verification Disclaimer (No Fixed Ladder Assumption) */}
+            <div className="print-avoid-break rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-[10.5px] leading-snug text-[#92400E]">
+              <strong className="font-mono uppercase tracking-wide me-1.5">
+                {lang === 'ar'
+                  ? `تنبيه منحنى المضخة (${result.pumpHp} HP · ${result.designFlowM3Hr.toFixed(1)} م³/س @ ${result.tdhM.toFixed(2)} م):`
+                  : `Pump Curve Notice (${result.pumpHp} HP · ${result.designFlowM3Hr.toFixed(1)} m³/h @ ${result.tdhM.toFixed(2)} m):`}
+              </strong>
+              {lang === 'ar' ? PUMP_CURVE_DISCLAIMER_AR : PUMP_CURVE_DISCLAIMER_EN}
+            </div>
+
             {/* Topology Summary + Mini 5-Year ROI */}
             <section className="print-avoid-break grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch">
               <div
@@ -612,7 +629,7 @@ export function ReportScreen({
                     {lang === 'ar' ? 'معمارية المنظومة المعتمدة' : 'Certified System Topology'}
                   </h3>
                   <span className="font-mono text-[10.5px] font-semibold text-[#0F4C5C] tabular-nums" dir="ltr">
-                    {result.stringsCount}S×{result.panelsPerString}P · {result.stringVmp.toFixed(0)}V
+                    {result.stringsCount}S×{result.panelsPerString}P · Vmp {result.stringVmpHot.toFixed(0)}V@{result.cellTempC.toFixed(0)}°C
                   </span>
                 </div>
 
@@ -690,20 +707,23 @@ export function ReportScreen({
             {/* Conditional Formulas Box */}
             {settings.showFormulas && !isExecutive && (
               <section className="print-avoid-break rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4">
-                <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#0F4C5C] mb-2.5">
-                  {t.report.formulasTitle}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#0F4C5C]">
+                    {t.report.formulasTitle}
+                  </h3>
+                  <span className="font-mono text-[9.5px] text-slate-500 tabular-nums" dir="ltr">
+                    T_amb {result.ambientTempC}°C · T_cell {result.cellTempC.toFixed(1)}°C · R_Cu {result.copperResistivityAtTemp.toFixed(4)} Ω·mm²/m
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-[10.5px] tabular-nums" dir="ltr">
                   <div>
                     <div className="font-bold text-[#080B10]">TDH (m)</div>
-                    <div className="text-slate-600 mt-0.5">
-                      ({inputs.staticHeadM}+{inputs.drawdownM})×(1+{inputs.frictionLossPct}%) = <strong>{result.tdhM.toFixed(2)}m</strong>
-                    </div>
+                    <div className="text-slate-600 mt-0.5">{result.tdhFormula}</div>
                   </div>
                   <div>
                     <div className="font-bold text-[#080B10]">E_hyd (kWh/d)</div>
                     <div className="text-slate-600 mt-0.5">
-                      ({inputs.dailyFlowM3}×{result.tdhM.toFixed(1)})÷(367×{(inputs.pumpEfficiencyPct / 100).toFixed(2)}) = <strong>{result.hydraulicEnergyKwh.toFixed(2)}</strong>
+                      ({inputs.dailyFlowM3}×{result.tdhM.toFixed(2)})÷(367×{(inputs.pumpEfficiencyPct / 100).toFixed(2)}) = <strong>{result.hydraulicEnergyKwh.toFixed(2)}</strong>
                     </div>
                   </div>
                   <div>
@@ -858,6 +878,11 @@ export function ReportScreen({
                   ? ` التكلفة الإجمالية التقديرية: ${formatEgp(result.totalCostEgp)} جنيه مصري (لا تشمل حفر البئر).`
                   : ''}
               </p>
+
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-[11px] text-[#92400E] leading-snug">
+                <strong>تنبيه المضخة ({result.pumpHp} HP · {result.designFlowM3Hr.toFixed(1)} م³/س @ {result.tdhM.toFixed(2)} م):</strong>{' '}
+                {PUMP_CURVE_DISCLAIMER_AR}
+              </div>
             </div>
           </article>
         )}
