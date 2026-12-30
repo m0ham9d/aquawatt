@@ -23,6 +23,11 @@ import {
 } from './security';
 import { buildWhiteLabelUrl } from './adminStore';
 import { resolveCheckoutTarget } from './checkout';
+import { computeTenYearIrrPct } from '../lib/calculations/roi';
+import { sanitizeBomOverride, validateSizingInputs } from '../lib/validation/sizingSchema';
+import { REPORT_TRANSLATIONS } from '../lib/i18n/reportTranslations';
+import { buildPrintableReportHtml } from '../services/pdfExport';
+import { DEFAULT_REPORT_SETTINGS } from '../services/storage';
 
 test('default Aswan inputs compute exact TDH, hydraulic energy, and PV capacity', () => {
   const res = calculateSolarPumping(DEFAULT_INPUTS);
@@ -331,4 +336,146 @@ test('Bug 5: pump curve disclaimer instructs verifying H-Q datasheet before orde
   assert.ok(PUMP_CURVE_DISCLAIMER_EN.includes('HP estimate only'));
   assert.ok(PUMP_CURVE_DISCLAIMER_EN.includes('H-Q'));
   assert.ok(PUMP_CURVE_DISCLAIMER_EN.includes('before ordering'));
+});
+
+test('Zod validation accepts default inputs and safely clamps invalid values with readable issues', () => {
+  const ok = validateSizingInputs(DEFAULT_INPUTS);
+  assert.equal(ok.valid, true);
+  assert.equal(ok.issues.length, 0);
+  assert.equal(ok.data.psh, DEFAULT_INPUTS.psh);
+
+  const bad = validateSizingInputs({
+    ...DEFAULT_INPUTS,
+    psh: Number.NaN,
+    dailyFlowM3: -25,
+    staticHeadM: 9999,
+    pumpEfficiencyPct: 5,
+    ambientTempC: Number.POSITIVE_INFINITY,
+  });
+  assert.equal(bad.valid, false);
+  assert.ok(bad.issues.length >= 4);
+  assert.equal(bad.data.psh, DEFAULT_INPUTS.psh);
+  assert.equal(bad.data.dailyFlowM3, DEFAULT_INPUTS.dailyFlowM3);
+  assert.equal(bad.data.staticHeadM, DEFAULT_INPUTS.staticHeadM);
+  assert.equal(bad.data.pumpEfficiencyPct, DEFAULT_INPUTS.pumpEfficiencyPct);
+  assert.equal(bad.data.ambientTempC, DEFAULT_INPUTS.ambientTempC);
+
+  const nullOutcome = validateSizingInputs(null);
+  assert.equal(nullOutcome.valid, false);
+  assert.equal(nullOutcome.data.dailyFlowM3, DEFAULT_INPUTS.dailyFlowM3);
+});
+
+test('sanitizeBomOverride accepts valid numeric prices and rejects blank, negative, NaN, Infinity, or extremes', () => {
+  assert.equal(sanitizeBomOverride(7500), 7500);
+  assert.equal(sanitizeBomOverride('12499.6'), 12500);
+  assert.equal(sanitizeBomOverride(0), 0);
+  assert.equal(sanitizeBomOverride('0'), 0);
+  assert.equal(sanitizeBomOverride(''), null);
+  assert.equal(sanitizeBomOverride('   '), null);
+  assert.equal(sanitizeBomOverride(-1), null);
+  assert.equal(sanitizeBomOverride(Number.NaN), null);
+  assert.equal(sanitizeBomOverride(Number.POSITIVE_INFINITY), null);
+  assert.equal(sanitizeBomOverride(10_000_000), null);
+  assert.equal(sanitizeBomOverride('not-a-number'), null);
+});
+
+test('computeTenYearIrrPct matches default Aswan ROI case and guards zero/negative inputs', () => {
+  assert.equal(computeTenYearIrrPct(0, 100000), 0);
+  assert.equal(computeTenYearIrrPct(300000, 0), 0);
+  assert.equal(computeTenYearIrrPct(-50000, 100000), 0);
+
+  const res = calculateSolarPumping(DEFAULT_INPUTS);
+  const irr = computeTenYearIrrPct(res.totalCostEgp, res.annualSolarSavingsEgp);
+  assert.ok(irr > 10 && irr < 100, `expected realistic IRR between 10% and 100%, got ${irr}%`);
+});
+
+test('audit regression: golden outputs unchanged and unsafe SVG logos are blocked', () => {
+  const res = calculateSolarPumping(DEFAULT_INPUTS);
+  assert.equal(res.tdhM, 59.36);
+  assert.equal(res.pumpHp, 10);
+  assert.equal(res.arrayKw, 6.05);
+  assert.equal(res.totalCostEgp, 217528);
+  assert.equal(res.fiveYearNetSavingsEgp, 187170);
+
+  const emptyAndZero = calculateSolarPumping({
+    ...DEFAULT_INPUTS,
+    psh: '' as unknown as number,
+    dailyFlowM3: 0,
+    staticHeadM: 0,
+    drawdownM: -5,
+    pumpEfficiencyPct: 0,
+    cableRunM: 0,
+    dieselPriceEgp: Number.NaN,
+  });
+  for (const val of [
+    emptyAndZero.tdhM,
+    emptyAndZero.requiredPvKw,
+    emptyAndZero.pumpHpExact,
+    emptyAndZero.totalCostEgp,
+    emptyAndZero.paybackMonths,
+    emptyAndZero.voltageDropPct,
+  ]) {
+    assert.ok(Number.isFinite(val), `expected finite output, got ${val}`);
+  }
+
+  const badSvg = `data:image/svg+xml;base64,${Buffer.from('<svg><foreignObject></foreignObject></svg>').toString('base64')}`;
+  const badSvgEvent = `data:image/svg+xml;base64,${Buffer.from('<svg onload="alert(1)"></svg>').toString('base64')}`;
+  assert.equal(sanitizeLogoDataUrl(badSvg), null);
+  assert.equal(sanitizeLogoDataUrl(badSvgEvent), null);
+});
+
+test('bilingual reportTranslations keeps complete matching ar and en keys', () => {
+  const enKeys = Object.keys(REPORT_TRANSLATIONS.en).sort();
+  const arKeys = Object.keys(REPORT_TRANSLATIONS.ar).sort();
+  assert.deepEqual(arKeys, enKeys);
+  assert.equal(REPORT_TRANSLATIONS.ar.dir, 'rtl');
+  assert.equal(REPORT_TRANSLATIONS.en.dir, 'ltr');
+  for (const key of enKeys) {
+    assert.ok(String(REPORT_TRANSLATIONS.en[key as keyof typeof REPORT_TRANSLATIONS.en]).trim().length > 0);
+    assert.ok(String(REPORT_TRANSLATIONS.ar[key as keyof typeof REPORT_TRANSLATIONS.ar]).trim().length > 0);
+  }
+});
+
+test('buildPrintableReportHtml renders RTL Cairo for Arabic, LTR Inter for English, escapes XSS, and preserves exact numbers', () => {
+  const res = calculateSolarPumping(DEFAULT_INPUTS);
+  const dirtySettings = {
+    ...DEFAULT_REPORT_SETTINGS,
+    engineerName: '<script>alert("xss")</script>Nile Eng',
+    clientName: '<img src=x onerror=alert(1)>Farm 2',
+    logoDataUrl: 'javascript:alert(1)',
+  };
+
+  const arHtml = buildPrintableReportHtml({
+    inputs: { ...DEFAULT_INPUTS, projectName: '<b>Well A</b>' },
+    result: res,
+    settings: dirtySettings,
+    lang: 'ar',
+  });
+  const enHtml = buildPrintableReportHtml({
+    inputs: DEFAULT_INPUTS,
+    result: res,
+    settings: DEFAULT_REPORT_SETTINGS,
+    lang: 'en',
+  });
+
+  // Direction & fonts
+  assert.ok(arHtml.includes('lang="ar" dir="rtl"'));
+  assert.ok(arHtml.includes('Cairo'));
+  assert.ok(enHtml.includes('lang="en" dir="ltr"'));
+  assert.ok(enHtml.includes('Inter'));
+
+  // Print pagination rules
+  assert.ok(arHtml.includes('size: A4 portrait'));
+  assert.ok(arHtml.includes('break-inside: avoid'));
+
+  // Strict XSS neutralization (no executable tags or dangerous schemes)
+  assert.ok(!arHtml.includes('<script'));
+  assert.ok(!arHtml.includes('<img src=x'));
+  assert.ok(!arHtml.includes('javascript:alert(1)'));
+
+  // Identical English engineering numerals in both AR and EN reports
+  for (const num of ['6.05 kWp', '10 HP', '59.4 m', '217,528 EGP', '187,170 EGP', '1.12%']) {
+    assert.ok(arHtml.includes(num), `AR report missing ${num}`);
+    assert.ok(enHtml.includes(num), `EN report missing ${num}`);
+  }
 });

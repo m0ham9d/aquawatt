@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Trash2, FolderOpen, Save, Sun, Moon } from 'lucide-react';
-import { SavedProject, ThemeMode } from '../utils/storage';
-import { calculateSolarPumping, SizingInputs } from '../utils/solarMath';
+import type { SavedProject, SizingInputs, ThemeMode } from '../types/solar';
+import { calculateSolarPumping } from '../lib/calculations';
 import { sanitizeInputText } from '../utils/security';
+import { EmptyState } from './common';
 
 interface ProjectsDrawerProps {
   isOpen: boolean;
@@ -34,6 +35,21 @@ export function ProjectsDrawer({
   useEffect(() => {
     setNameInput(currentInputs.projectName);
   }, [currentInputs.projectName, isOpen]);
+
+  // Memoize summaries so typing in the save input does not recalculate every project card
+  const projectSummaries = useMemo(
+    () =>
+      projects.map((proj) => ({
+        proj,
+        summary: calculateSolarPumping(proj.inputs),
+        dateLabel: new Date(proj.updatedAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+      })),
+    [projects]
+  );
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,72 +142,53 @@ export function ProjectsDrawer({
             </form>
 
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
-              {projects.length === 0 ? (
-                <div className="py-16 text-center">
-                  <FolderOpen className="w-10 h-10 text-slate-400 dark:text-slate-600 mx-auto mb-3" />
-                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-slate-200">
-                    No saved projects yet
-                  </h3>
-                  <p className="mt-1 text-xs text-[#64748B] dark:text-slate-500 max-w-xs mx-auto">
-                    Save your current sizing configuration above to reload and compare designs anytime.
-                  </p>
-                </div>
+              {projectSummaries.length === 0 ? (
+                <EmptyState
+                  icon={<FolderOpen className="w-10 h-10" />}
+                  title="No saved projects yet"
+                  description="Save your current sizing configuration above to reload and compare designs anytime."
+                />
               ) : (
-                projects.map((proj) => {
-                  const summary = calculateSolarPumping(proj.inputs);
-                  const dateLabel = new Date(proj.updatedAt).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  });
-                  return (
-                    <div
-                      key={proj.id}
-                      className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] hover:border-[#0EA5E9]/60 transition-colors"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
-                            {proj.name}
-                          </h3>
-                          <p className="mt-1 font-mono text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">
-                            <span className="text-[#F97316] font-semibold">
-                              {summary.arrayKw.toFixed(2)} kWp
-                            </span>{' '}
-                            · {summary.pumpHp} HP ·{' '}
-                            <span className="text-[#0EA5E9] font-semibold">
-                              {summary.tdhM.toFixed(0)} m
-                            </span>{' '}
-                            · {dateLabel}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteProject(proj.id)}
-                          aria-label={`Delete ${proj.name}`}
-                          className="p-2 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                projectSummaries.map(({ proj, summary, dateLabel }) => (
+                  <div
+                    key={proj.id}
+                    className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] hover:border-[#0EA5E9]/60 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">{proj.name}</h3>
+                        <p className="mt-1 font-mono text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">
+                          <span className="text-[#F97316] font-semibold">{summary.arrayKw.toFixed(2)} kWp</span>{' '}
+                          · {summary.pumpHp} HP ·{' '}
+                          <span className="text-[#0EA5E9] font-semibold">{summary.tdhM.toFixed(0)} m</span> · {dateLabel}
+                        </p>
                       </div>
-                      <div className="mt-3 pt-3 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
-                        <span className="font-mono text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">
-                          {summary.panelCount} × {summary.panelSpec.watt}W ({summary.stringsCount}S×{summary.panelsPerString}P)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onLoadProject(proj);
-                            onClose();
-                          }}
-                          className="px-3.5 py-1.5 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] hover:bg-[#F97316] hover:text-white text-xs font-bold text-[#0F172A] dark:text-white transition-colors cursor-pointer"
-                        >
-                          Load
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteProject(proj.id)}
+                        aria-label={`Delete ${proj.name}`}
+                        className="p-2 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
-                  );
-                })
+                    <div className="mt-3 pt-3 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
+                      <span className="font-mono text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">
+                        {summary.panelCount} × {summary.panelSpec.watt}W ({summary.stringsCount}S×{summary.panelsPerString}P)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onLoadProject(proj);
+                          onClose();
+                        }}
+                        className="px-3.5 py-1.5 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] hover:bg-[#F97316] hover:text-white text-xs font-bold text-[#0F172A] dark:text-white transition-colors cursor-pointer"
+                      >
+                        Load
+                      </button>
+                    </div>
+                  </div>
+                ))
               )}
             </div>
           </motion.aside>

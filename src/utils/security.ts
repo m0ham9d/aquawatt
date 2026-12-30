@@ -66,7 +66,11 @@ export function sanitizeLogoDataUrl(raw: unknown): string | null {
           typeof atob === 'function'
             ? atob(b64)
             : Buffer.from(b64, 'base64').toString('utf8');
-        if (/<script|on\w+\s*=|javascript:/i.test(decoded)) {
+        if (
+          /<script|<foreignObject|<iframe|<embed|<object|on\w+\s*=|javascript:|xlink:href\s*=\s*["']?\s*(?:javascript|data):/i.test(
+            decoded
+          )
+        ) {
           return null;
         }
       } catch {

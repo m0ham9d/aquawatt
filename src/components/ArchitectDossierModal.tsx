@@ -1,17 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  X,
-  Phone,
-  Mail,
-  Linkedin,
-  Copy,
-  Check,
-  ExternalLink,
-  MessageCircle,
-  BadgeCheck,
-  Sparkles,
-} from 'lucide-react';
+import { BadgeCheck, ExternalLink, Linkedin, Mail, MessageCircle, Phone, Sparkles, X } from 'lucide-react';
+import { ContactRail } from './dossier/ContactRail';
 
 interface ArchitectDossierModalProps {
   isOpen: boolean;
@@ -30,23 +20,22 @@ export function ArchitectDossierModal({ isOpen, onClose }: ArchitectDossierModal
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
 
-  const handleCopyEmail = async () => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  const copyValue = async (value: string, setter: (v: boolean) => void) => {
     try {
-      await navigator.clipboard.writeText(EMAIL_ADDRESS);
-      setCopiedEmail(true);
-      window.setTimeout(() => setCopiedEmail(false), 2000);
+      await navigator.clipboard.writeText(value);
+      setter(true);
+      window.setTimeout(() => setter(false), 2000);
     } catch {
       // ignore clipboard errors in sandboxed frames
-    }
-  };
-
-  const handleCopyPhone = async () => {
-    try {
-      await navigator.clipboard.writeText(PHONE_DISPLAY);
-      setCopiedPhone(true);
-      window.setTimeout(() => setCopiedPhone(false), 2000);
-    } catch {
-      // ignore
     }
   };
 
@@ -76,7 +65,6 @@ export function ArchitectDossierModal({ isOpen, onClose }: ArchitectDossierModal
               <div className="h-1 w-full bg-gradient-to-r from-[#0EA5E9] via-[#10B981] to-[#F97316]" />
 
               <div className="p-6 sm:p-7 space-y-5">
-                {/* Header */}
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="relative shrink-0 w-13 h-13 rounded-2xl bg-[#0B1120] border border-[#1E293B] flex items-center justify-center shadow-md">
@@ -93,7 +81,6 @@ export function ArchitectDossierModal({ isOpen, onClose }: ArchitectDossierModal
                       </h2>
                     </div>
                   </div>
-
                   <button
                     type="button"
                     onClick={onClose}
@@ -104,7 +91,6 @@ export function ArchitectDossierModal({ isOpen, onClose }: ArchitectDossierModal
                   </button>
                 </div>
 
-                {/* Bio */}
                 <div className="space-y-2 pb-4 border-b border-[#E2E8F0] dark:border-[#1E293B]">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F97316]/12 border border-[#F97316]/25 font-mono text-[10.5px] font-semibold text-[#EA580C] dark:text-[#F97316]">
                     <Sparkles className="w-3 h-3" />
@@ -115,117 +101,54 @@ export function ArchitectDossierModal({ isOpen, onClose }: ArchitectDossierModal
                   </p>
                 </div>
 
-                {/* Contact Rails */}
                 <div className="space-y-3">
-                  {/* WhatsApp / Phone */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-9 h-9 rounded-lg bg-[#10B981]/12 border border-[#10B981]/25 flex items-center justify-center shrink-0">
-                        <Phone className="w-4 h-4 text-[#10B981]" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B] dark:text-slate-400">
-                          Direct Line / WhatsApp
-                        </div>
-                        <a
-                          href={PHONE_TEL}
-                          className="font-mono text-sm font-bold text-[#0F172A] dark:text-white hover:text-[#F97316] tabular-nums"
-                        >
-                          {PHONE_DISPLAY}
-                        </a>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={handleCopyPhone}
-                        className="h-9 px-3 rounded-full bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-mono font-semibold text-[#334155] dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {copiedPhone ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedPhone ? 'Copied' : 'Copy'}</span>
-                      </button>
-                      <a
-                        href={WHATSAPP_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="h-9 px-3.5 rounded-full bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Email */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-9 h-9 rounded-lg bg-[#F97316]/12 border border-[#F97316]/25 flex items-center justify-center shrink-0">
-                        <Mail className="w-4 h-4 text-[#F97316]" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B] dark:text-slate-400">
-                          Official Email
-                        </div>
-                        <a
-                          href={EMAIL_MAILTO}
-                          className="block font-mono text-xs font-bold text-[#0F172A] dark:text-white hover:text-[#F97316] truncate"
-                        >
-                          {EMAIL_ADDRESS}
-                        </a>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={handleCopyEmail}
-                        className="h-9 px-3 rounded-full bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-mono font-semibold text-[#334155] dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {copiedEmail ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedEmail ? 'Copied' : 'Copy'}</span>
-                      </button>
-                      <a
-                        href={EMAIL_MAILTO}
-                        className="h-9 px-3.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                      >
-                        <span>Email</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* LinkedIn */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-9 h-9 rounded-lg bg-[#0EA5E9]/12 border border-[#0EA5E9]/25 flex items-center justify-center shrink-0">
-                        <Linkedin className="w-4 h-4 text-[#0EA5E9]" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#64748B] dark:text-slate-400">
-                          <span>LinkedIn</span>
-                          <span className="inline-flex items-center gap-0.5 text-[#0EA5E9] font-semibold">
-                            <BadgeCheck className="w-3 h-3" />
-                            <span>Verified</span>
-                          </span>
-                        </div>
-                        <a
-                          href={LINKEDIN_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block font-mono text-xs font-bold text-[#0F172A] dark:text-white hover:text-[#0EA5E9] truncate"
-                        >
-                          {LINKEDIN_DISPLAY}
-                        </a>
-                      </div>
-                    </div>
-                    <a
-                      href={LINKEDIN_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="h-9 px-4 rounded-full bg-[#0EA5E9] hover:bg-[#0284C7] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
-                    >
-                      <span>View Profile</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
+                  <ContactRail
+                    icon={<Phone className="w-4 h-4 text-[#10B981]" />}
+                    iconBgClass="bg-[#10B981]/12 border-[#10B981]/25"
+                    label="Direct Line / WhatsApp"
+                    value={PHONE_DISPLAY}
+                    href={WHATSAPP_URL}
+                    external
+                    valueClass="font-mono text-sm font-bold text-[#0F172A] dark:text-white hover:text-[#F97316] tabular-nums"
+                    actionLabel="WhatsApp"
+                    actionIcon={<MessageCircle className="w-3.5 h-3.5" />}
+                    actionClass="h-9 px-3.5 rounded-full bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    onCopy={() => copyValue(PHONE_DISPLAY, setCopiedPhone)}
+                    copied={copiedPhone}
+                  />
+                  <ContactRail
+                    icon={<Mail className="w-4 h-4 text-[#F97316]" />}
+                    iconBgClass="bg-[#F97316]/12 border-[#F97316]/25"
+                    label="Official Email"
+                    value={EMAIL_ADDRESS}
+                    href={EMAIL_MAILTO}
+                    valueClass="block font-mono text-xs font-bold text-[#0F172A] dark:text-white hover:text-[#F97316] truncate"
+                    actionLabel="Email"
+                    actionClass="h-9 px-3.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    onCopy={() => copyValue(EMAIL_ADDRESS, setCopiedEmail)}
+                    copied={copiedEmail}
+                  />
+                  <ContactRail
+                    icon={<Linkedin className="w-4 h-4 text-[#0EA5E9]" />}
+                    iconBgClass="bg-[#0EA5E9]/12 border-[#0EA5E9]/25"
+                    label={
+                      <>
+                        <span>LinkedIn</span>
+                        <span className="inline-flex items-center gap-0.5 text-[#0EA5E9] font-semibold">
+                          <BadgeCheck className="w-3 h-3" />
+                          <span>Verified</span>
+                        </span>
+                      </>
+                    }
+                    value={LINKEDIN_DISPLAY}
+                    href={LINKEDIN_URL}
+                    external
+                    valueClass="block font-mono text-xs font-bold text-[#0F172A] dark:text-white hover:text-[#0EA5E9] truncate"
+                    actionLabel="View Profile"
+                    actionIcon={<ExternalLink className="w-3.5 h-3.5" />}
+                    actionClass="h-9 px-4 rounded-full bg-[#0EA5E9] hover:bg-[#0284C7] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+                  />
+                  <a href={PHONE_TEL} className="sr-only">Call {PHONE_DISPLAY}</a>
                 </div>
 
                 <div className="pt-1 flex items-center justify-between text-[10.5px] font-mono text-[#64748B] dark:text-slate-400">
