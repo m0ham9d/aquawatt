@@ -1,5 +1,7 @@
 import { SizingInputs } from './solarMath';
 
+export type ScreenId = 'home' | 'calculator' | 'topology' | 'breakdown' | 'report';
+
 export interface SavedProject {
   id: string;
   name: string;
@@ -11,25 +13,29 @@ export interface ReportSettings {
   engineerName: string;
   clientName: string;
   logoDataUrl: string | null;
+  showTopology: boolean;
   showCost: boolean;
   showRoiChart: boolean;
   showFormulas: boolean;
-  showArabicPage: boolean;
+  showQrSeal: boolean;
   minimalTemplate: boolean;
 }
 
 const PROJECTS_KEY = 'aquawatt_saved_projects_v1';
 const REPORT_KEY = 'aquawatt_report_settings_v1';
 const CURRENT_INPUTS_KEY = 'aquawatt_current_inputs_v1';
+const BOM_OVERRIDES_KEY = 'aquawatt_bom_overrides_v1';
+const THEME_KEY = 'aquawatt_theme_v1';
 
 export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   engineerName: 'Nile AgTech Engineering',
-  clientName: 'Sector B Drip Irrigation Farm',
+  clientName: 'Toshka Farm — Well #2',
   logoDataUrl: null,
+  showTopology: true,
   showCost: true,
   showRoiChart: true,
   showFormulas: true,
-  showArabicPage: false,
+  showQrSeal: true,
   minimalTemplate: false,
 };
 
@@ -88,8 +94,6 @@ export function saveReportSettings(settings: ReportSettings): void {
   }
 }
 
-const BOM_OVERRIDES_KEY = 'aquawatt_bom_overrides_v1';
-
 export function loadBomOverrides(): Record<string, number> {
   try {
     const raw = window.localStorage.getItem(BOM_OVERRIDES_KEY);
@@ -110,7 +114,6 @@ export function saveBomOverrides(overrides: Record<string, number>): void {
 }
 
 export type ThemeMode = 'dark' | 'light';
-const THEME_KEY = 'aquawatt_theme_v1';
 
 export function loadTheme(): ThemeMode {
   try {

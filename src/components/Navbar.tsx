@@ -1,402 +1,481 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
-  ArrowLeft,
   FolderOpen,
   Sun,
   Moon,
+  Menu,
+  X,
+  Sliders,
+  GitBranch,
+  BarChart3,
+  FileText,
+  Home,
   UserCheck,
-  Crown,
-  LogIn,
-  LogOut,
-  BadgeCheck,
+  Printer,
 } from 'lucide-react';
 import { AquaWattLogo } from './AquaWattLogo';
-import { Lang, ScreenId, TRANSLATIONS } from '../utils/i18n';
-import { ThemeMode } from '../utils/storage';
-import { useUser } from '../context/UserContext';
+import { ScreenId, ThemeMode } from '../utils/storage';
 
 interface NavbarProps {
   activeScreen: ScreenId;
   onSelectScreen: (screen: ScreenId) => void;
-  lang: Lang;
-  onToggleLang: () => void;
+  projectName: string;
   theme: ThemeMode;
   onToggleTheme: () => void;
   savedCount: number;
   onOpenProjects: () => void;
   onOpenDossier: () => void;
+  isLanding?: boolean;
 }
 
-const SCREEN_IDS: ScreenId[] = ['home', 'calculator', 'breakdown', 'report'];
+const NAV_ITEMS: Array<{ id: ScreenId; label: string; landingLabel: string; icon: typeof Sliders }> = [
+  { id: 'calculator', label: 'Calculator', landingLabel: 'Calculator', icon: Sliders },
+  { id: 'topology', label: 'Topology', landingLabel: 'Topology', icon: GitBranch },
+  { id: 'breakdown', label: 'BOM & ROI', landingLabel: 'ROI & BOM', icon: BarChart3 },
+  { id: 'report', label: 'PDF Studio', landingLabel: 'PDF Studio', icon: FileText },
+];
 
 export function Navbar({
   activeScreen,
   onSelectScreen,
-  lang,
-  onToggleLang,
+  projectName,
   theme,
   onToggleTheme,
   savedCount,
   onOpenProjects,
   onOpenDossier,
+  isLanding = false,
 }: NavbarProps) {
-  const t = TRANSLATIONS[lang];
-  const isRtl = lang === 'ar';
   const isDark = theme === 'dark';
-  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
-  const { user, plan, openAuthModal, openPricingModal, signOut } = useUser();
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setAvatarFailed(false);
-  }, [user?.avatarUrl]);
-
-  useEffect(() => {
-    if (!accountOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setAccountOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [accountOpen]);
-
-  const planShort = plan === 'ENTERPRISE' ? 'EPC' : plan;
-  const nameParts = user
-    ? user.name
-        .split(' ')
-        .filter((s) => s && !/^(eng|dr|mr|mrs|ms)\.?$/i.test(s))
-    : [];
-  const rawParts = nameParts.length > 0 ? nameParts : user ? user.name.split(' ').filter(Boolean) : [];
-  const initials = user
-    ? rawParts
-        .slice(0, 2)
-        .map((s) => s[0]?.toUpperCase())
-        .join('') || 'E'
-    : '';
-  const displayFirstName = rawParts[0] || '';
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isReport = activeScreen === 'report';
+  const isHome = activeScreen === 'home';
+
+  const handleNavClick = (id: ScreenId) => {
+    setMobileMenuOpen(false);
+    onSelectScreen(id);
+  };
+
+  const handlePrimaryCta = () => {
+    setMobileMenuOpen(false);
+    if (isReport) {
+      window.print();
+    } else if (isHome) {
+      onSelectScreen('calculator');
+    } else {
+      onSelectScreen('report');
+    }
+  };
+
   const ctaLabel = isReport
-    ? lang === 'ar'
-      ? 'تصدير PDF'
-      : 'Export PDF'
-    : t.nav.startSizing;
+    ? 'Export A4 PDF'
+    : isHome
+    ? 'Launch Cockpit'
+    : 'Open PDF Studio';
+
+  const renderThemeToggle = (idSuffix = '') => (
+    <div
+      role="group"
+      aria-label="Color Theme"
+      className="inline-flex items-center p-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#0B1120]/85 border border-[#E2E8F0] dark:border-white/10"
+    >
+      <button
+        type="button"
+        onClick={() => {
+          if (!isDark) onToggleTheme();
+        }}
+        aria-label="Dark Mode"
+        aria-pressed={isDark}
+        data-testid={`theme-dark-btn${idSuffix}`}
+        className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+          isDark
+            ? 'bg-[#1E293B] text-[#F97316] shadow-xs'
+            : 'text-[#64748B] hover:text-[#0F172A]'
+        }`}
+      >
+        <Moon className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          if (isDark) onToggleTheme();
+        }}
+        aria-label="Light Mode"
+        aria-pressed={!isDark}
+        data-testid={`theme-light-btn${idSuffix}`}
+        className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+          !isDark
+            ? isLanding
+              ? 'bg-[#FFF1E6] text-[#EA580C] shadow-xs'
+              : 'bg-white text-[#F97316] shadow-xs border border-[#E2E8F0]'
+            : 'text-slate-400 hover:text-white'
+        }`}
+      >
+        <Sun className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
 
   return (
-    <header className="no-print fixed top-0 inset-x-0 z-40 px-3 sm:px-6 pointer-events-none">
-      {/* Dual-Theme Floating Command Dock */}
-      <div className="pointer-events-auto mt-3 sm:mt-4 mx-auto max-w-6xl rounded-full backdrop-blur-2xl bg-white/85 dark:bg-[#0D1117]/80 border border-slate-200/90 dark:border-white/10 dark:border-t-white/20 px-3 sm:px-4 py-2 shadow-[0_14px_40px_-10px_rgba(15,23,42,0.12)] dark:shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-between gap-2 transition-colors duration-200">
-        {/* Brand Wordmark */}
-        <button
-          type="button"
-          onClick={() => onSelectScreen('home')}
-          className="flex items-center gap-2 text-[#0F172A] dark:text-white font-semibold text-sm sm:text-base tracking-tight whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] dark:focus-visible:ring-[#FF9E2C] rounded-full px-1.5 py-0.5 hover:bg-slate-100/80 dark:hover:bg-white/[0.05] transition-colors"
-        >
-          <AquaWattLogo className="w-7 h-7 shrink-0" light={isDark} />
-          <span className="hidden xs:inline sm:inline">{t.brand}</span>
-        </button>
-
-        {/* Desktop Command Tabs with Ambient Indicator */}
-        <nav
-          aria-label={isRtl ? 'التنقل الرئيسي' : 'Primary Navigation'}
-          className="hidden md:flex items-center gap-0.5 p-1 rounded-full bg-slate-100/90 dark:bg-[#080B10]/75 border border-slate-200/80 dark:border-white/[0.08]"
-        >
-          {SCREEN_IDS.map((id) => {
-            const isActive = activeScreen === id;
-            const label =
-              id === 'home'
-                ? t.nav.home
-                : id === 'calculator'
-                ? t.nav.calculator
-                : id === 'breakdown'
-                ? t.nav.breakdown
-                : t.nav.report;
-
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onSelectScreen(id)}
-                className={`relative px-3.5 py-1.5 text-[12.5px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] dark:focus-visible:ring-[#FF9E2C] ${
-                  isActive
-                    ? 'text-[#0F172A] dark:text-white'
-                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-slate-100'
-                }`}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="activeNavPill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-white dark:bg-[#1C2430] border border-slate-200 dark:border-[#FF9E2C]/35 shadow-sm dark:shadow-[0_0_20px_-4px_rgba(255,158,44,0.45)]"
-                    style={{ zIndex: 0 }}
-                  >
-                    <span className="absolute -bottom-[1px] left-1/2 -translate-x-1/2 w-5 h-[2px] rounded-full bg-[#D97706] dark:bg-[#FF9E2C] shadow-[0_0_8px_rgba(217,119,6,0.5)] dark:shadow-[0_0_8px_#FF9E2C]" />
-                  </motion.span>
-                )}
-                <span className="relative z-10">{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Utility Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Plan Badge / Upgrade Trigger */}
-          <button
-            type="button"
-            onClick={() => openPricingModal()}
-            aria-label={isRtl ? `الباقة الحالية ${planShort}` : `Current plan ${planShort}`}
-            className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full font-mono text-[10.5px] font-bold tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
-              plan === 'ENTERPRISE'
-                ? 'bg-sky-50 dark:bg-[#06B6D4]/15 border-sky-300 dark:border-[#06B6D4]/40 text-[#0369A1] dark:text-[#67E8F9]'
-                : plan === 'PRO'
-                ? 'bg-amber-50 dark:bg-[#FF9E2C]/15 border-amber-300 dark:border-[#FF9E2C]/45 text-[#B45309] dark:text-[#FDBA74]'
-                : 'bg-slate-100 dark:bg-white/[0.06] border-slate-200 dark:border-white/[0.1] text-[#334155] dark:text-slate-300 hover:border-[#D97706]/60 dark:hover:border-[#FF9E2C]/50 hover:text-[#B45309] dark:hover:text-[#FF9E2C]'
-            }`}
-          >
-            {plan === 'ENTERPRISE' ? (
-              <BadgeCheck className="w-3 h-3 shrink-0" />
-            ) : (
-              <Crown className="w-3 h-3 shrink-0" />
-            )}
-            <span>{planShort}</span>
-          </button>
-
-          {/* Account / Sign In */}
-          <div className="relative shrink-0" ref={menuRef}>
-            {user ? (
-              <button
-                type="button"
-                onClick={() => setAccountOpen((prev) => !prev)}
-                aria-expanded={accountOpen}
-                aria-label={user.name}
-                className="inline-flex items-center gap-1.5 px-1.5 pe-2.5 h-8 rounded-full bg-slate-100 dark:bg-white/[0.07] border border-slate-200 dark:border-white/10 hover:border-[#0284C7]/50 dark:hover:border-[#06B6D4]/45 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {user.avatarUrl && !avatarFailed ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    referrerPolicy="no-referrer"
-                    onError={() => setAvatarFailed(true)}
-                    className="w-5.5 h-5.5 rounded-full object-cover border border-slate-300/70 dark:border-white/20 shrink-0"
-                  />
-                ) : (
-                  <span className="w-5.5 h-5.5 rounded-full bg-[#0F172A] dark:bg-[#FF9E2C] text-white dark:text-[#080B10] font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
-                    {initials}
+    <>
+      {isLanding ? (
+        <>
+          {/* LANDING — Floating Centered Pill Header (Desktop lg+) */}
+          <header className="no-print hidden lg:block fixed top-5 inset-x-0 z-40 px-6 xl:px-8 pointer-events-none">
+            <div className="pointer-events-auto max-w-[1280px] mx-auto h-[58px] ps-3.5 pe-2.5 rounded-full bg-white/92 dark:bg-[#141A24]/88 backdrop-blur-xl border border-white/85 dark:border-white/10 shadow-[0_12px_36px_-10px_rgba(15,23,42,0.16)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.68)] flex items-center justify-between gap-4 transition-colors duration-200">
+              {/* Left: Circular Logo + AquaWatt + PRO V3 + IEC-61724 LIVE */}
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('home')}
+                  className="flex items-center gap-2.5 shrink-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-full"
+                >
+                  <span className="w-8 h-8 rounded-full overflow-hidden shrink-0 shadow-xs flex">
+                    <AquaWattLogo className="w-8 h-8" />
                   </span>
-                )}
-                <span className="hidden xl:inline text-[11.5px] font-semibold text-[#0F172A] dark:text-white max-w-[92px] truncate">
-                  {displayFirstName}
+                  <span className="text-[15.5px] font-bold tracking-tight text-[#0F172A] dark:text-white group-hover:text-[#EA580C] dark:group-hover:text-[#FFA233] transition-colors whitespace-nowrap">
+                    AquaWatt
+                  </span>
+                </button>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FFF1E6] dark:bg-[#F97316]/16 border border-[#FED7AA]/70 dark:border-[#F97316]/25 text-[#C2410C] dark:text-[#FDBA74] font-mono text-[10px] font-bold tracking-wider uppercase whitespace-nowrap">
+                  PRO V3
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] dark:bg-[#052E23]/80 border border-[#A7F3D0] dark:border-[#10B981]/30 text-[#047857] dark:text-[#34D399] font-mono text-[10px] font-semibold tracking-wider uppercase whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
+                  <span>IEC-61724 LIVE</span>
+                </span>
+              </div>
+
+              {/* Center: Clean Typographic Nav Links */}
+              <nav aria-label="Primary Navigation" className="flex items-center gap-7">
+                {NAV_ITEMS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavClick(item.id)}
+                    data-testid={`nav-tab-${item.id}`}
+                    className="text-[13px] font-medium text-[#334155] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded"
+                  >
+                    {item.landingLabel}
+                  </button>
+                ))}
+              </nav>
+
+              {/* Right: Theme Toggle + Launch Cockpit CTA */}
+              <div className="flex items-center gap-2.5 shrink-0">
+                {renderThemeToggle()}
+                <button
+                  type="button"
+                  onClick={handlePrimaryCta}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#EA580C] hover:bg-[#D44A07] dark:bg-[#FFA233] dark:hover:bg-[#F59E0B] text-[#0F172A] dark:text-[#0B1120] text-[12.5px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* LANDING — Compact Sticky Mobile Header (below lg) */}
+          <header className="no-print lg:hidden sticky top-0 z-40 w-full backdrop-blur-xl bg-white/95 dark:bg-[#0B1120]/95 border-b border-[#E2E8F0] dark:border-white/8 transition-colors duration-200">
+            <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => handleNavClick('home')}
+                className="flex items-center gap-2.5 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-lg"
+              >
+                <AquaWattLogo className="w-8 h-8 shrink-0 shadow-xs" />
+                <span className="text-[16px] font-bold tracking-tight text-[#0F172A] dark:text-white whitespace-nowrap">
+                  AquaWatt
+                </span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FFF1E6] dark:bg-[#F97316]/16 border border-[#FED7AA]/70 dark:border-[#F97316]/25 text-[#C2410C] dark:text-[#FFA233] font-mono text-[10px] font-bold tracking-wider uppercase whitespace-nowrap">
+                  PRO
                 </span>
               </button>
-            ) : (
+
+              <div className="flex items-center gap-2 shrink-0">
+                {renderThemeToggle('-mobile')}
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open Navigation Menu"
+                  data-testid="mobile-menu-btn"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 text-[#0F172A] dark:text-white cursor-pointer"
+                >
+                  <Menu className="w-4.5 h-4.5" />
+                </button>
+              </div>
+            </div>
+          </header>
+        </>
+      ) : (
+        <header className="no-print sticky top-0 z-40 w-full backdrop-blur-xl bg-white/95 dark:bg-[#0B1120]/95 border-b border-[#E2E8F0] dark:border-[#1E293B] transition-colors duration-200">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            {/* LEFT: Logo + AquaWatt + PRO V3 + Project Subtitle */}
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
-                onClick={openAuthModal}
-                aria-label={isRtl ? 'تسجيل الدخول' : 'Sign In'}
-                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/[0.09] hover:border-slate-300 dark:hover:border-white/20 text-[11.5px] font-semibold text-[#0F172A] dark:text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => handleNavClick('home')}
+                className="flex items-center gap-2.5 shrink-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-lg"
               >
-                <LogIn className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#06B6D4]" />
-                <span className="hidden sm:inline">{isRtl ? 'دخول' : 'Sign In'}</span>
+                <AquaWattLogo className="w-8 h-8 shrink-0 shadow-sm" />
+                <span className="text-[15px] font-bold tracking-tight text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition-colors">
+                  AquaWatt
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F97316]/15 border border-[#F97316]/30 text-[#EA580C] dark:text-[#F97316] font-mono text-[10px] font-bold tracking-wider uppercase whitespace-nowrap">
+                  PRO V3
+                </span>
               </button>
-            )}
 
-            <AnimatePresence>
-              {user && accountOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                  transition={{ duration: 0.16 }}
-                  className={`absolute top-10 z-50 w-60 rounded-2xl bg-white/95 dark:bg-[#0D1117]/95 backdrop-blur-xl border border-slate-200 dark:border-white/12 shadow-2xl p-2 ${
-                    isRtl ? 'left-0' : 'right-0'
-                  }`}
-                >
-                  <div className="px-3 py-2 border-b border-slate-200/80 dark:border-white/[0.08] flex items-center gap-2.5">
-                    {user.avatarUrl && !avatarFailed ? (
-                      <img
-                        src={user.avatarUrl}
-                        alt={user.name}
-                        referrerPolicy="no-referrer"
-                        onError={() => setAvatarFailed(true)}
-                        className="w-8 h-8 rounded-full object-cover border border-slate-300/70 dark:border-white/20 shrink-0"
-                      />
-                    ) : (
-                      <span className="w-8 h-8 rounded-full bg-[#0F172A] dark:bg-[#FF9E2C] text-white dark:text-[#080B10] font-mono text-xs font-bold flex items-center justify-center shrink-0">
-                        {initials}
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
-                        {user.name}
-                      </div>
-                      <div className="font-mono text-[10px] text-[#64748B] dark:text-slate-400 truncate mt-0.5">
-                        {user.email}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountOpen(false);
-                      openPricingModal();
-                    }}
-                    className="mt-1 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.07] transition-colors cursor-pointer"
-                  >
-                    <Crown className="w-3.5 h-3.5 text-[#D97706] dark:text-[#FF9E2C]" />
-                    <span>{isRtl ? 'إدارة الباقة' : 'Manage Plan'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountOpen(false);
-                      void signOut();
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>{isRtl ? 'تسجيل الخروج' : 'Sign Out'}</span>
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+              <span className="hidden xl:inline text-slate-300 dark:text-slate-600 select-none">/</span>
+              <button
+                type="button"
+                onClick={onOpenProjects}
+                title="Open Saved Projects"
+                className="hidden xl:inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white truncate max-w-[200px] cursor-pointer transition-colors"
+              >
+                <span className="truncate">{projectName || 'Toshka Farm — Well #2'}</span>
+              </button>
+            </div>
 
-          {/* Tactile Dual-Theme Toggle Pill (Sun / Moon) */}
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-            title={isDark ? 'Surgical Light Mode' : 'Obsidian Dark Mode'}
-            className="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/[0.09] hover:border-[#D97706]/50 dark:hover:border-[#FF9E2C]/45 text-[#0F172A] dark:text-[#FF9E2C] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] dark:focus-visible:ring-[#FF9E2C] shrink-0"
+          {/* CENTER: Pill Navigation Tabs */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B]"
           >
-            <motion.span
-              key={theme}
-              initial={{ rotate: -40, scale: 0.7, opacity: 0 }}
-              animate={{ rotate: 0, scale: 1, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-              className="flex items-center justify-center"
-            >
-              {isDark ? (
-                <Sun className="w-3.5 h-3.5 text-[#FF9E2C]" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 text-[#0284C7]" />
-              )}
-            </motion.span>
-          </button>
-
-          {/* Saved Projects */}
-          <button
-            type="button"
-            onClick={onOpenProjects}
-            aria-label={`${t.nav.projects} (${savedCount})`}
-            className="inline-flex items-center gap-1 px-2.5 h-8 text-xs font-medium text-[#334155] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] dark:focus-visible:ring-[#06B6D4]"
-          >
-            <FolderOpen className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#06B6D4]" />
-            {savedCount > 0 && (
-              <span className="font-mono tabular-nums text-[10.5px] text-[#D97706] dark:text-[#FF9E2C] font-semibold">
-                {savedCount}
-              </span>
-            )}
-          </button>
-
-          {/* Architect Contact Trigger */}
-          <button
-            type="button"
-            onClick={onOpenDossier}
-            aria-label={lang === 'ar' ? 'التواصل مع مهندس المنتج' : 'Contact Product Architect'}
-            title={lang === 'ar' ? 'محمد مجدي — مهندس المنتج' : 'Mohamed Magdy — Product Architect'}
-            className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/[0.08] hover:border-emerald-500/50 text-emerald-700 dark:text-emerald-400 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 shrink-0"
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-          </button>
-
-          {/* Single-Pill Sliding Language Switcher (AR | EN) */}
-          <div
-            role="group"
-            aria-label={lang === 'en' ? 'Language Switcher' : 'مبدّل اللغة'}
-            className="inline-flex items-center rounded-full bg-slate-100 dark:bg-white/[0.07] border border-slate-200/90 dark:border-white/[0.08] p-0.5 text-[10.5px] font-mono shrink-0"
-          >
-            {(['ar', 'en'] as const).map((code) => {
-              const isSelected = lang === code;
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeScreen === item.id;
               return (
                 <button
-                  key={code}
+                  key={item.id}
                   type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    if (!isSelected) onToggleLang();
-                  }}
-                  className={`relative px-2 py-1 rounded-full transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] dark:focus-visible:ring-[#FF9E2C] ${
-                    isSelected
-                      ? 'text-white dark:text-[#080B10] font-bold'
+                  onClick={() => handleNavClick(item.id)}
+                  data-testid={`nav-tab-${item.id}`}
+                  className={`relative px-4 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] ${
+                    isActive
+                      ? 'text-[#EA580C] dark:text-[#F97316]'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
                   }`}
                 >
-                  {isSelected && (
+                  {isActive && (
                     <motion.span
-                      layoutId="activeLangPill"
+                      layoutId="activeDesktopTab"
                       transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                      className="absolute inset-0 rounded-full bg-[#0F172A] dark:bg-white shadow-sm"
+                      className="absolute inset-0 rounded-full bg-[#F97316]/12 dark:bg-[#F97316]/18 border border-[#F97316]/30"
                     />
                   )}
-                  <span className="relative z-10 uppercase">{code}</span>
+                  <span className="relative z-10">{item.label}</span>
                 </button>
               );
             })}
-          </div>
+          </nav>
 
-          {/* Primary Shimmer Action CTA */}
-          <button
-            type="button"
-            onClick={() => (isReport ? window.print() : onSelectScreen('calculator'))}
-            className="hidden lg:inline-flex items-center p-[1px] rounded-full bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#0284C7] dark:from-[#FF9E2C] dark:via-[#FDE047] dark:to-[#06B6D4] shadow-[0_8px_22px_-6px_rgba(217,119,6,0.38)] dark:shadow-[0_0_24px_-6px_rgba(255,158,44,0.5)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] dark:focus-visible:ring-[#FF9E2C] shrink-0"
-          >
-            <span className="shimmer-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#0D1117] hover:bg-[#1E293B] dark:hover:bg-[#141A23] text-xs font-semibold text-white whitespace-nowrap transition-colors">
-              <span>{ctaLabel}</span>
-              <ArrowIcon className="w-3.5 h-3.5 text-[#FF9E2C]" />
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Floating Pill Tab Row */}
-      <nav
-        aria-label={isRtl ? 'تنقل الجوال' : 'Mobile Navigation'}
-        className="pointer-events-auto md:hidden mt-2 mx-auto max-w-md rounded-full backdrop-blur-2xl bg-white/90 dark:bg-[#0D1117]/85 border border-slate-200/90 dark:border-white/10 px-1.5 py-1 shadow-xl flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
-      >
-        {SCREEN_IDS.map((id) => {
-          const isActive = activeScreen === id;
-          const label =
-            id === 'home'
-              ? t.nav.home
-              : id === 'calculator'
-              ? t.nav.calculator
-              : id === 'breakdown'
-              ? t.nav.breakdown
-              : t.nav.report;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelectScreen(id)}
-              className={`px-2.5 py-1.5 text-[11px] font-medium rounded-full whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-[#0F172A] dark:bg-[#1C2430] text-white border border-[#0F172A] dark:border-[#FF9E2C]/40 shadow-sm dark:shadow-[0_0_12px_rgba(255,158,44,0.35)]'
-                  : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
-              }`}
+          {/* RIGHT: Theme Toggle + Projects + Primary CTA + Mobile Hamburger */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Segmented Sun / Moon Dark-Light Toggle */}
+            <div
+              role="group"
+              aria-label="Color Theme"
+              className="inline-flex items-center p-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B]"
             >
-              {label}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isDark) onToggleTheme();
+                }}
+                aria-label="Dark Mode"
+                aria-pressed={isDark}
+                data-testid="theme-dark-btn"
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-[#1E293B] text-[#F97316] shadow-xs'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isDark) onToggleTheme();
+                }}
+                aria-label="Light Mode"
+                aria-pressed={!isDark}
+                data-testid="theme-light-btn"
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  !isDark
+                    ? 'bg-white text-[#F97316] shadow-xs border border-[#E2E8F0]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Saved Projects Button (Desktop) */}
+            <button
+              type="button"
+              onClick={onOpenProjects}
+              aria-label={`Saved Projects (${savedCount})`}
+              title="Saved Projects"
+              className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-[#F1F5F9] dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-[#334155] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:border-[#0EA5E9]/50 transition-colors cursor-pointer"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-[#0EA5E9]" />
+              {savedCount > 0 && (
+                <span className="font-mono text-[10.5px] font-bold text-[#F97316] tabular-nums">
+                  {savedCount}
+                </span>
+              )}
             </button>
-          );
-        })}
-      </nav>
-    </header>
+
+            {/* Primary Orange Action CTA (Desktop) */}
+            <button
+              type="button"
+              onClick={handlePrimaryCta}
+              className="hidden lg:inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {isReport && <Printer className="w-3.5 h-3.5" />}
+              <span>{ctaLabel}</span>
+              {!isReport && <ArrowRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {/* Mobile Menu Trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open Navigation Menu"
+              data-testid="mobile-menu-btn"
+              className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#F1F5F9] dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0F172A] dark:text-white cursor-pointer"
+            >
+              <Menu className="w-4.5 h-4.5" />
+            </button>
+          </div>
+        </div>
+      </header>
+      )}
+
+      {/* Mobile Slide-Over Navigation Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`no-print ${isLanding ? 'lg:hidden' : 'md:hidden'} fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm`}
+            />
+            <motion.aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation Menu"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 400, damping: 36 }}
+              className={`no-print ${isLanding ? 'lg:hidden' : 'md:hidden'} fixed top-0 end-0 bottom-0 z-50 w-[290px] max-w-[85vw] bg-white dark:bg-[#111827] border-s border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl flex flex-col`}
+            >
+              <div className="px-5 h-16 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <AquaWattLogo className="w-7 h-7" />
+                  <span className="font-bold text-sm text-[#0F172A] dark:text-white">AquaWatt</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#F97316]/15 text-[#F97316] font-mono text-[9.5px] font-bold">
+                    PRO V3
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close Navigation Menu"
+                  className="w-9 h-9 rounded-lg flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('home')}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                    activeScreen === 'home'
+                      ? 'bg-[#F97316]/12 text-[#EA580C] dark:text-[#F97316] border border-[#F97316]/25'
+                      : 'text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <Home className="w-4 h-4 shrink-0" />
+                  <span>Home Overview</span>
+                </button>
+
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeScreen === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleNavClick(item.id)}
+                      className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#F97316]/12 text-[#EA580C] dark:text-[#F97316] border border-[#F97316]/25'
+                          : 'text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/60'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+
+                <div className="my-3 border-t border-[#E2E8F0] dark:border-[#1E293B]" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenProjects();
+                  }}
+                  className="w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/60 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-3">
+                    <FolderOpen className="w-4 h-4 text-[#0EA5E9]" />
+                    <span>Saved Projects</span>
+                  </span>
+                  <span className="font-mono text-xs font-bold text-[#F97316] tabular-nums">
+                    {savedCount}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenDossier();
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/60 transition-colors cursor-pointer"
+                >
+                  <UserCheck className="w-4 h-4 text-[#10B981]" />
+                  <span>Contact Architect</span>
+                </button>
+              </div>
+
+              <div className="p-4 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+                <button
+                  type="button"
+                  onClick={handlePrimaryCta}
+                  className="w-full h-11 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
