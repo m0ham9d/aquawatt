@@ -162,7 +162,7 @@ export const DEFAULT_INPUTS: SizingInputs = {
   projectName: 'Aswan Drip Sector B',
   regionId: 'aswan',
   psh: 6.2,
-  deratingFactor: 0.82,
+  deratingFactor: 0.75,
   dailyFlowM3: 120,
   staticHeadM: 45,
   drawdownM: 8,
@@ -172,6 +172,7 @@ export const DEFAULT_INPUTS: SizingInputs = {
   includeAuxLoads: false,
   auxLoadKwh: 2.5,
   cableRunM: 35,
+  surfaceCableRunM: 10,
   dieselPriceEgp: 15.5,
   useHazenWilliams: false,
   pipeMaterial: 'pvc',
@@ -185,6 +186,15 @@ export const DEFAULT_INPUTS: SizingInputs = {
 export const COPPER_RESISTIVITY_20C = 0.0175; // Ohm·mm²/m at 20°C
 export const COPPER_TEMP_COEFF = 0.00393; // /°C temperature coefficient of annealed copper
 export const CABLE_SIZES_MM2 = [4, 6, 10, 16, 25, 35, 50];
+export const CABLE_AMPACITY_A: Record<number, number> = {
+  4: 44,
+  6: 57,
+  10: 79,
+  16: 107,
+  25: 142,
+  35: 176,
+  50: 221,
+}; // UNVERIFIED - confirm with cable datasheet and ambient derating
 export const CABLE_PRICE_PER_M_EGP: Record<number, number> = {
   4: 75,
   6: 105,
@@ -194,6 +204,16 @@ export const CABLE_PRICE_PER_M_EGP: Record<number, number> = {
   35: 560,
   50: 785,
 };
+// UNVERIFIED - confirm with datasheet (estimated 3/4-core submersible AC cable price, ~2x single-core DC copper cable)
+export const AC_CABLE_PRICE_PER_M_EGP: Record<number, number> = {
+  4: 150,
+  6: 210,
+  10: 340,
+  16: 530,
+  25: 810,
+  35: 1120,
+  50: 1570,
+};
 
 export const PUMP_CURVE_DISCLAIMER_EN =
   "HP estimate only — verify target duty point against the manufacturer's H-Q pump curve datasheet before ordering.";
@@ -202,6 +222,13 @@ export const PUMP_CURVE_DISCLAIMER_AR =
 
 export const DIESEL_LITERS_PER_KWH = 0.28; // Updated IEC/IEEE diesel genset spec: 0.28 L/kWh
 export const DIESEL_ESCALATION_RATE = 0.08; // 8%/yr fuel & maintenance escalation
+export const SOLAR_MAINTENANCE_RATE = 0.015; // UNVERIFIED - confirm with datasheet (1.5%/yr solar CAPEX O&M)
+export const DIESEL_MAINTENANCE_FACTOR = 1.12; // UNVERIFIED - confirm with datasheet (+12% oil/filters/service baseline)
+export const DIESEL_GENSET_KW_PRICE_EGP = 9000; // UNVERIFIED - confirm with supplier quote
+export const DIESEL_GENSET_PUMP_PRICE_FACTOR = 0.72; // UNVERIFIED - confirm with supplier quote
 export const DIESEL_CO2_KG_PER_LITER = 2.68;
 export const HP_PER_KW = 1.34102;
 export const DAYS_PER_YEAR = 365;
+export const MOTOR_EFF = 0.83; // UNVERIFIED - confirm with datasheet
+export const VFD_EFF = 0.97; // UNVERIFIED - confirm with datasheet
+export const PR_NON_THERMAL_FACTOR = 0.90; // UNVERIFIED - confirm with datasheet (soiling, mismatch, wiring & non-thermal array losses)

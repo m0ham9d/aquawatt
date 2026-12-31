@@ -1,4 +1,4 @@
-import { formatEgp } from '../../lib/calculations';
+import { formatEgp, formatSignedEgp } from '../../lib/calculations';
 
 interface RadarDotProps {
   cx?: number;
@@ -80,8 +80,7 @@ export function RoiGlassTooltip({
           Δ Savings
         </span>
         <span className={`font-bold ${isPositive ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#C2410C] dark:text-[#FFA233]'}`}>
-          {isPositive ? '+' : ''}
-          {formatEgp(deltaSavings)} EGP
+          {formatSignedEgp(deltaSavings)} EGP
         </span>
       </div>
     </div>

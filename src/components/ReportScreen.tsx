@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { REGION_PRESETS } from '../lib/calculations';
+import { computeDocumentRef, REGION_PRESETS } from '../lib/calculations';
 import { getReportCopy } from '../lib/i18n/reportTranslations';
 import { exportBilingualPdf } from '../services/pdfExport';
 import type { ReportSettings, SizingInputs, SizingResult } from '../types/solar';
@@ -38,13 +38,18 @@ export function ReportScreen({
     month: 'short',
     year: 'numeric',
   });
-  const docRef = `AQ-CERT-2026-${String(result.panelCount).padStart(2, '0')}${result.pumpHp}`;
+  const docRef = computeDocumentRef(inputs, result);
+  const isCritical = !result.feasible || result.validation.level === 'critical';
 
   const update = <K extends keyof ReportSettings>(key: K, value: ReportSettings[K]) => {
     onChangeSettings({ ...settings, [key]: value });
   };
 
   const handleExportPdf = async () => {
+    if (isCritical) {
+      setExportError(copy.exportBlockedCritical);
+      return;
+    }
     setIsExporting(true);
     setExportError(null);
     try {
@@ -66,6 +71,8 @@ export function ReportScreen({
         safeLogoUrl={safeLogoUrl}
         isExporting={isExporting}
         exportError={exportError}
+        exportDisabled={isCritical}
+        exportBlockedReason={isCritical ? copy.exportBlockedCritical : null}
         onUpdate={update}
         onExportPdf={handleExportPdf}
       />
@@ -100,7 +107,7 @@ export function ReportScreen({
               copy={copy}
               breakEvenMonth={breakEvenMonth}
             />
-            <ReportBomTable result={result} settings={settings} copy={copy} docRef={docRef} />
+            <ReportBomTable result={result} settings={settings} copy={copy} docRef={docRef} projectName={inputs.projectName} />
           </div>
         </article>
       </div>

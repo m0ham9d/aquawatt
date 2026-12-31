@@ -5,6 +5,7 @@ import type { ReportLang } from '../../types/solar';
 interface ReportExportButtonProps {
   lang: ReportLang;
   isExporting: boolean;
+  disabled?: boolean;
   onExport: () => void;
   className?: string;
   labelOverride?: string;
@@ -13,6 +14,7 @@ interface ReportExportButtonProps {
 export function ReportExportButton({
   lang,
   isExporting,
+  disabled = false,
   onExport,
   className,
   labelOverride,
@@ -25,11 +27,11 @@ export function ReportExportButton({
       type="button"
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
       onClick={onExport}
-      disabled={isExporting}
+      disabled={isExporting || disabled}
       data-testid="export-pdf-btn"
       className={
         className ??
-        `h-11 px-5 rounded-full bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-65 disabled:cursor-wait text-white dark:bg-[#FFA233] dark:hover:bg-[#F59E0B] dark:text-[#0B1120] text-xs font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer whitespace-nowrap ${
+        `h-11 px-5 rounded-full bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-55 disabled:cursor-not-allowed text-white dark:bg-[#FFA233] dark:hover:bg-[#F59E0B] dark:text-[#0B1120] text-xs font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer whitespace-nowrap ${
           lang === 'ar' ? 'font-arabic tracking-normal' : ''
         }`
       }

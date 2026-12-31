@@ -75,6 +75,7 @@ export interface SizingInputs {
   dischargeHeadM?: number;
   ambientTempC?: number;
   minMorningTempC?: number;
+  surfaceCableRunM?: number;
 }
 
 export interface BomItem {
@@ -99,6 +100,8 @@ export interface RoiPoint {
   dieselCumulative: number;
   savingsCumulative: number;
 }
+
+export type PaybackStatus = 'achieved' | 'immediate' | 'no_payback' | 'not_applicable';
 
 export type ValidationLevel = 'optimal' | 'warning' | 'critical';
 
@@ -125,6 +128,7 @@ export interface SizingResult {
   dischargeHeadM: number;
   tdhSubTotalM: number;
   tdhM: number;
+  tdhExceedsLimit: boolean;
   tdhFormula: string;
   peakPumpHours: number;
   designFlowM3Hr: number;
@@ -136,12 +140,17 @@ export interface SizingResult {
   ambientTempC: number;
   cellTempC: number;
   thermalDeratingKt: number;
+  recommendedPerformanceRatio: number;
+  highPrNotice: boolean;
+  motorEff: number;
+  vfdEff: number;
   vmpHotFactor: number;
   vocColdFactor: number;
   copperResistivityAtTemp: number;
 
   // PV Array
   requiredPvKw: number;
+  pvFormula: string;
   rawPanelCount: number;
   panelCount: number;
   stringsCount: number;
@@ -168,8 +177,18 @@ export interface SizingResult {
   stringVocCold: number;
   totalArrayCurrentA: number;
   cableAreaMm2: number;
+  dcCableAmpacityA: number;
+  dcCableRequiredAmpacityA: number;
   dcHomerunMeters: number;
   submersibleCableMeters: number;
+  surfaceCableRunM: number;
+  acMotorCurrentEstA: number;
+  acCableRequiredAmpacityA: number;
+  acCableAreaMm2: number;
+  acCableAmpacityA: number;
+  acCableMeters: number;
+  acVoltageDropPct: number;
+  acVoltageDropWarning: boolean;
   totalCableMeters: number;
   voltageDropPct: number;
   voltageDropWarning: boolean;
@@ -180,17 +199,28 @@ export interface SizingResult {
   bom: BomItem[];
   totalCostEgp: number;
   costPerWattEgp: number;
+  financeApplicable: boolean;
+  dieselGensetCapexEgp: number;
+  solarMaintenanceRate: number;
+  dieselMaintenanceFactor: number;
+  dieselEscalationRate: number;
   annualDieselLiters: number;
   annualDieselCostEgp: number;
   annualSolarSavingsEgp: number;
   annualCo2Kg: number;
-  paybackMonths: number;
-  paybackYears: number;
+  paybackStatus: PaybackStatus;
+  paybackMonths: number | null;
+  paybackYears: number | null;
   fiveYearNetSavingsEgp: number;
+  irrPct: number | null;
+  annualCashFlows10Yr: number[];
   roiSeries: RoiPoint[];
   breakEvenPoint: RoiPoint | null;
 
-  // Validation
+  // Feasibility & Validation
+  feasible: boolean;
+  blockersEn: string[];
+  blockersAr: string[];
   validation: SafetyValidation;
 }
 
@@ -202,6 +232,8 @@ export interface SavedProject {
   name: string;
   updatedAt: string;
   inputs: SizingInputs;
+  bomOverrides?: Record<string, number>;
+  bomItemSignatures?: Record<string, string>;
 }
 
 export interface ReportSettings {
@@ -213,6 +245,5 @@ export interface ReportSettings {
   showCost: boolean;
   showRoiChart: boolean;
   showFormulas: boolean;
-  showQrSeal: boolean;
   minimalTemplate: boolean;
 }

@@ -3,11 +3,8 @@ import {
   BillingCycle,
   GatedFeature,
   hasPlanAccess,
-  isSuperAdminEmail,
   isValidEmail,
-  resolveEffectivePlan,
   sanitizeInputText,
-  SimulationMode,
   SubscriptionPlan,
 } from '../utils/security';
 import {
@@ -64,9 +61,6 @@ interface UserContextValue {
   planLoading: boolean;
   supabaseConfigured: boolean;
   isSuperAdmin: boolean;
-  simulationMode: SimulationMode;
-  setSimulationMode: (mode: SimulationMode) => void;
-  toggleSuperAdminSecret: () => void;
   authModalOpen: boolean;
   pricingModalOpen: boolean;
   adminModalOpen: boolean;
@@ -97,17 +91,9 @@ interface UserContextValue {
 }
 
 const LEGACY_SESSION_KEY = 'aquawatt_user_session_v1';
-const ADMIN_OVERRIDE_KEY = 'aquawatt_admin_override_v1';
+const LEGACY_ADMIN_OVERRIDE_KEY = 'aquawatt_admin_override_v1';
 
 const UserContext = createContext<UserContextValue | null>(null);
-
-function loadAdminOverride(): boolean {
-  try {
-    return window.localStorage.getItem(ADMIN_OVERRIDE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -115,9 +101,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const [billingCycle] = useState<BillingCycle>('annual');
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
   const [planLoading, setPlanLoading] = useState<boolean>(false);
-
-  const [adminOverride, setAdminOverride] = useState<boolean>(() => loadAdminOverride());
-  const [simulationMode, setSimulationModeState] = useState<SimulationMode>('ADMIN');
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
@@ -138,25 +121,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const activeUserIdRef = useRef<string | null>(null);
 
-  const isSuperAdmin = adminOverride || isSuperAdminEmail(user?.email);
-  const effectivePlan = resolveEffectivePlan(storedPlan, isSuperAdmin, simulationMode);
+  // Admin privileges cannot be granted on the client; must come from verified server claims.
+  const isSuperAdmin = false;
+  const effectivePlan = storedPlan;
 
-  // Clear any legacy local mock session left over from earlier preview builds
+  // Clear any legacy local mock session or removed admin override flag from earlier builds
   useEffect(() => {
     try {
       window.localStorage.removeItem(LEGACY_SESSION_KEY);
+      window.localStorage.removeItem(LEGACY_ADMIN_OVERRIDE_KEY);
     } catch {
       // ignore storage errors
     }
   }, []);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(ADMIN_OVERRIDE_KEY, adminOverride ? '1' : '0');
-    } catch {
-      // ignore storage errors
-    }
-  }, [adminOverride]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -279,10 +256,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             prev && prev.id === mapped.id ? { ...prev, plan: loadedPlan } : prev
           );
 
-          if (isSuperAdminEmail(mapped.email)) {
-            setSimulationModeState('ADMIN');
-          }
-
           if (announceSignIn && isNewSessionUser) {
             upsertLead({
               name: mapped.name,
@@ -292,11 +265,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
               status: loadedPlan === 'FREE' ? 'TRIAL' : loadedPlan,
             });
             setAuthModalOpen(false);
-            showToast(
-              isSuperAdminEmail(mapped.email)
-                ? 'Super-Admin unlocked! All Enterprise modules & telemetry active.'
-                : `Welcome back, ${mapped.name.split(' ')[0]}!`
-            );
+            showToast(`Welcome back, ${mapped.name.split(' ')[0]}!`);
           }
         })();
       }, 0);
@@ -425,28 +394,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     activeUserIdRef.current = null;
     setUser(null);
     setStoredPlan('FREE');
-    setAdminOverride(false);
-    setSimulationModeState('ADMIN');
     setAdminModalOpen(false);
     showToast('Signed out.');
-  };
-
-  const toggleSuperAdminSecret = useCallback(() => {
-    setAdminOverride((prev) => {
-      const next = !prev;
-      if (next) {
-        setSimulationModeState('ADMIN');
-        showToast('Super-Admin Simulation Mode activated.');
-      } else {
-        setAdminModalOpen(false);
-        showToast('Exited Super-Admin Simulation Mode.');
-      }
-      return next;
-    });
-  }, [showToast]);
-
-  const setSimulationMode = (mode: SimulationMode) => {
-    setSimulationModeState(mode);
   };
 
   const trackCalculation = useCallback((regionName: string, arrayKw: number) => {
@@ -507,9 +456,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         planLoading,
         supabaseConfigured: isSupabaseConfigured,
         isSuperAdmin,
-        simulationMode,
-        setSimulationMode,
-        toggleSuperAdminSecret,
         authModalOpen,
         pricingModalOpen,
         adminModalOpen,
@@ -522,7 +468,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         openPricingModal,
         closePricingModal,
         openAdminModal: () => {
-          if (isSuperAdmin) setAdminModalOpen(true);
+          // Disabled until server-verified admin role checks are implemented.
         },
         closeAdminModal: () => setAdminModalOpen(false),
         canUse,

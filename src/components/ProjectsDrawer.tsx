@@ -41,7 +41,7 @@ export function ProjectsDrawer({
     () =>
       projects.map((proj) => ({
         proj,
-        summary: calculateSolarPumping(proj.inputs),
+        summary: calculateSolarPumping(proj.inputs, proj.bomOverrides),
         dateLabel: new Date(proj.updatedAt).toLocaleDateString('en-US', {
           month: 'short',
           day: 'numeric',
@@ -174,7 +174,7 @@ export function ProjectsDrawer({
                     </div>
                     <div className="mt-3 pt-3 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
                       <span className="font-mono text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">
-                        {summary.panelCount} × {summary.panelSpec.watt}W ({summary.stringsCount}S×{summary.panelsPerString}P)
+                        {summary.panelCount} × {summary.panelSpec.watt}W ({summary.panelsPerString}S x {summary.stringsCount}P)
                       </span>
                       <button
                         type="button"

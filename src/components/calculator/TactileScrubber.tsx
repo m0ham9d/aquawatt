@@ -43,19 +43,72 @@ export function TactileScrubber({
 }: TactileScrubberProps) {
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
+  const [rangeError, setRangeError] = useState<string | null>(null);
   const decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0;
 
   useEffect(() => {
     if (!focused) {
       setDraft(String(value));
+      setRangeError(null);
     }
-  }, [value, focused]);
+    // Intentionally sync only when external `value` changes so an out-of-range
+    // draft + error message remain visible after blur instead of snapping back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const formatAllowedRangeError = () =>
+    unit ? `Allowed range: ${min} to ${max} ${unit}` : `Allowed range: ${min} to ${max}`;
 
   const clampStep = (next: number) => {
     if (!Number.isFinite(next)) return Math.min(max, Math.max(min, value));
     const rounded = Number(next.toFixed(decimals));
     return Math.min(max, Math.max(min, rounded));
   };
+
+  const handleDirectChange = (next: number) => {
+    const clamped = clampStep(next);
+    setRangeError(null);
+    setDraft(String(clamped));
+    onChange(clamped);
+  };
+
+  const handleRawChange = (raw: string) => {
+    setDraft(raw);
+    const trimmed = raw.trim();
+    if (trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.') {
+      setRangeError(formatAllowedRangeError());
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+      setRangeError(formatAllowedRangeError());
+      return;
+    }
+    const rounded = Number(parsed.toFixed(decimals));
+    setRangeError(null);
+    onChange(rounded);
+  };
+
+  const handleCommitDraft = () => {
+    setFocused(false);
+    const trimmed = draft.trim();
+    const parsed = trimmed === '' ? Number.NaN : Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+      setRangeError(formatAllowedRangeError());
+      return;
+    }
+    const rounded = Number(parsed.toFixed(decimals));
+    setRangeError(null);
+    setDraft(String(rounded));
+    onChange(rounded);
+  };
+
+  const handleAction = onAction
+    ? () => {
+        setRangeError(null);
+        onAction();
+      }
+    : undefined;
 
   if (withSlider) {
     return (
@@ -72,12 +125,14 @@ export function TactileScrubber({
         tone={tone}
         draft={draft}
         focused={focused}
-        setDraft={setDraft}
+        rangeError={rangeError}
         setFocused={setFocused}
+        onRawChange={handleRawChange}
+        onCommitDraft={handleCommitDraft}
+        onDirectChange={handleDirectChange}
         clampStep={clampStep}
-        onChange={onChange}
         actionLabel={actionLabel}
-        onAction={onAction}
+        onAction={handleAction}
         valueBadge={valueBadge}
         valueBadgeTone={valueBadgeTone}
         valueTooltip={valueTooltip}
@@ -96,12 +151,14 @@ export function TactileScrubber({
       unit={unit}
       tone={tone}
       draft={draft}
-      setDraft={setDraft}
+      rangeError={rangeError}
       setFocused={setFocused}
+      onRawChange={handleRawChange}
+      onCommitDraft={handleCommitDraft}
+      onDirectChange={handleDirectChange}
       clampStep={clampStep}
-      onChange={onChange}
       actionLabel={actionLabel}
-      onAction={onAction}
+      onAction={handleAction}
     />
   );
 }

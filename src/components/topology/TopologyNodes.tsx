@@ -33,7 +33,7 @@ export function PvGeneratorNode({ result }: { result: SizingResult }) {
         <div className="flex justify-between">
           <span className="text-[#64748B] dark:text-slate-400">Strings</span>
           <span className="font-bold">
-            {result.stringsCount}S × {result.panelsPerString}P
+            {result.panelsPerString}S x {result.stringsCount}P
           </span>
         </div>
         <div className="flex justify-between">
@@ -129,8 +129,14 @@ export function BoreholeDriveNode({ inputs, result }: NodeProps) {
           <span className="font-bold">{result.totalStaticM} m</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[#64748B] dark:text-slate-400">Cable Drop</span>
-          <span className="font-bold">{result.submersibleCableMeters} m</span>
+          <span className="text-[#64748B] dark:text-slate-400">AC Cable</span>
+          <span className="font-bold">
+            {result.acCableAreaMm2 > 0 ? `${result.acCableAreaMm2} mm²` : '—'} · {result.acCableMeters} m
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-[#64748B] dark:text-slate-400">Motor I (est.)</span>
+          <span className="font-bold">{result.acMotorCurrentEstA.toFixed(1)} A</span>
         </div>
       </div>
     </div>

@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Save } from 'lucide-react';
 import { DEFAULT_INPUTS, REGION_PRESETS } from '../lib/calculations';
+import { sanitizeProjectNameDraft } from '../lib/validation/bomOverrideState';
 import type { RegionId, ScreenId, SizingInputs, SizingResult } from '../types/solar';
 import { sanitizeInputText } from '../utils/security';
+import { BlockersBanner } from './common';
 import { PIPE_PRESETS_MM } from './calculator/constants';
 import { SiteIrradianceCard } from './calculator/SiteIrradianceCard';
 import { WellHydraulicsCard } from './calculator/WellHydraulicsCard';
@@ -27,9 +29,26 @@ export function CalculatorScreen({
 }: CalculatorScreenProps) {
   const [justSaved, setJustSaved] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [draftProjectName, setDraftProjectName] = useState(inputs.projectName);
+  const [nameFocused, setNameFocused] = useState(false);
+
+  useEffect(() => {
+    if (!nameFocused) {
+      setDraftProjectName(inputs.projectName);
+    }
+  }, [inputs.projectName, nameFocused]);
 
   const update = <K extends keyof SizingInputs>(key: K, value: SizingInputs[K]) => {
     onChangeInputs({ ...inputs, [key]: value });
+  };
+
+  const commitProjectName = () => {
+    setNameFocused(false);
+    const clean = sanitizeInputText(draftProjectName, 80) || DEFAULT_INPUTS.projectName;
+    setDraftProjectName(clean);
+    if (clean !== inputs.projectName) {
+      update('projectName', clean);
+    }
   };
 
   const handleRegionChange = (regionId: RegionId) => {
@@ -46,7 +65,8 @@ export function CalculatorScreen({
   };
 
   const handleQuickSave = () => {
-    const clean = sanitizeInputText(inputs.projectName, 80) || 'AquaWatt Project';
+    const clean = sanitizeInputText(draftProjectName, 80) || DEFAULT_INPUTS.projectName;
+    setDraftProjectName(clean);
     onSaveProject(clean);
     setJustSaved(true);
     window.setTimeout(() => setJustSaved(false), 1800);
@@ -78,8 +98,10 @@ export function CalculatorScreen({
               aria-label="Project Name"
               type="text"
               maxLength={80}
-              value={inputs.projectName}
-              onChange={(e) => update('projectName', sanitizeInputText(e.target.value, 80))}
+              value={draftProjectName}
+              onFocus={() => setNameFocused(true)}
+              onBlur={commitProjectName}
+              onChange={(e) => setDraftProjectName(sanitizeProjectNameDraft(e.target.value, 80))}
               placeholder="Project Name"
               className="w-full sm:w-64 h-9 px-3.5 rounded-lg font-mono text-xs font-medium bg-white dark:bg-[#101622] border border-[#DCE5F0] dark:border-[#1E293B] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20"
             />
@@ -104,6 +126,14 @@ export function CalculatorScreen({
             </button>
           </div>
         </div>
+
+        {!result.feasible && (
+          <BlockersBanner
+            blockers={result.blockersEn}
+            className="mb-4 sm:mb-5"
+            testId="calculator-blockers-banner"
+          />
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
           <div className="lg:col-span-7 xl:col-span-7 space-y-4 sm:space-y-5">

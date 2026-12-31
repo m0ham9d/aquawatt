@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { computeTenYearIrrPct } from '../lib/calculations';
 import { getReportCopy } from '../lib/i18n/reportTranslations';
 import { sanitizeBomOverride } from '../lib/validation';
 import { exportBilingualPdf } from '../services/pdfExport';
@@ -11,6 +10,7 @@ import type {
   SizingResult,
   ThemeMode,
 } from '../types/solar';
+import { BlockersBanner } from './common';
 import { FilterGroup, matchesBomFilter } from './breakdown/bomFilters';
 import { RoiCostChart } from './breakdown/RoiCostChart';
 import { PaybackGaugeCard } from './breakdown/PaybackGaugeCard';
@@ -47,6 +47,7 @@ export function BreakdownScreen({
 
   const reportLang: ReportLang = reportSettings.reportLang ?? 'en';
   const copy = getReportCopy(reportLang);
+  const isCritical = !result.feasible || result.validation.level === 'critical';
 
   const overrideCount = Object.keys(bomOverrides).length;
   const filteredBom = useMemo(
@@ -56,10 +57,7 @@ export function BreakdownScreen({
 
   const breakEvenMonth = result.breakEvenPoint?.month ?? null;
   const breakEvenCost = result.breakEvenPoint?.solarCumulative ?? null;
-  const irrPct = useMemo(
-    () => computeTenYearIrrPct(result.totalCostEgp, result.annualSolarSavingsEgp),
-    [result.totalCostEgp, result.annualSolarSavingsEgp]
-  );
+  const irrPct = result.irrPct;
 
   const handlePriceInput = (itemId: string, rawValue: string) => {
     const clean = sanitizeBomOverride(rawValue);
@@ -74,6 +72,10 @@ export function BreakdownScreen({
   };
 
   const handleExportPdf = async () => {
+    if (isCritical) {
+      setExportError(copy.exportBlockedCritical);
+      return;
+    }
     setIsExporting(true);
     setExportError(null);
     try {
@@ -93,6 +95,15 @@ export function BreakdownScreen({
   return (
     <div className="bg-[#F4F7FB] dark:bg-[#0A0E17] min-h-screen pb-28 lg:pb-12 transition-colors duration-200">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 space-y-5 lg:space-y-6">
+        {!result.feasible && (
+          <BlockersBanner
+            blockers={reportLang === 'ar' ? result.blockersAr : result.blockersEn}
+            title={copy.blockersBoxTitle}
+            dir={copy.dir}
+            testId="breakdown-blockers-banner"
+          />
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           <RoiCostChart
             isDark={isDark}
@@ -116,6 +127,8 @@ export function BreakdownScreen({
           reportLang={reportLang}
           isExporting={isExporting}
           exportError={exportError}
+          exportDisabled={isCritical}
+          exportBlockedReason={isCritical ? copy.exportBlockedCritical : null}
           onSelectFilter={setFilter}
           onPriceInput={handlePriceInput}
           onResetBomOverrides={onResetBomOverrides}
@@ -132,6 +145,8 @@ export function BreakdownScreen({
           reportLang={reportLang}
           isExporting={isExporting}
           exportError={exportError}
+          exportDisabled={isCritical}
+          exportBlockedReason={isCritical ? copy.exportBlockedCritical : null}
           onSelectFilter={setFilter}
           onPriceInput={handlePriceInput}
           onResetBomOverrides={onResetBomOverrides}

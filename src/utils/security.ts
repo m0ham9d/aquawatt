@@ -138,26 +138,8 @@ export function normalizePlan(raw: unknown): SubscriptionPlan {
   return 'FREE';
 }
 
-export const SUPER_ADMIN_EMAIL = 'mohamed.magdy.eng.2006@gmail.com';
-export type SimulationMode = 'ADMIN' | 'FREE' | 'PRO' | 'ENTERPRISE';
-
-/** Check whether an email matches the master developer Super-Admin profile. */
-export function isSuperAdminEmail(email: unknown): boolean {
-  if (typeof email !== 'string') return false;
-  return email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
-}
-
-/** Resolve the effective subscription tier when Super-Admin simulation mode is active. */
-export function resolveEffectivePlan(
-  storedPlan: SubscriptionPlan,
-  isSuperAdmin: boolean,
-  simulationMode: SimulationMode
-): SubscriptionPlan {
-  if (!isSuperAdmin) return storedPlan;
-  if (simulationMode === 'ADMIN' || simulationMode === 'ENTERPRISE') return 'ENTERPRISE';
-  if (simulationMode === 'PRO') return 'PRO';
-  return 'FREE';
-}
+// Role/admin checks and plan overrides must be verified server-side via signed JWT
+// claims or database RLS; never grant admin access or escalate plans on the client.
 
 /** Neutralize spreadsheet formula injection (CWE-1236) and properly quote CSV cells. */
 export function sanitizeCsvCell(raw: unknown): string {

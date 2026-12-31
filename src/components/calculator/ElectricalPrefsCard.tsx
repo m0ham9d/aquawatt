@@ -1,4 +1,5 @@
 import { Grid2x2 } from 'lucide-react';
+import { SIZING_FIELD_LIMITS } from '../../lib/validation/sizingSchema';
 import type { SizingInputs, SizingResult } from '../../types/solar';
 import { CABLE_DISPLAY_MM2, PANEL_WATTAGES } from './constants';
 import { TactileScrubber } from './TactileScrubber';
@@ -91,8 +92,13 @@ export function ElectricalPrefsCard({
               );
             })}
           </div>
-          <div className="mt-1.5 font-mono text-[10.5px] text-[#64748B] dark:text-slate-500 tabular-nums">
-            {result.dcHomerunMeters}m homerun · {result.submersibleCableMeters}m drop
+          <div className="mt-1.5 font-mono text-[10.5px] text-[#64748B] dark:text-slate-500 tabular-nums space-y-0.5">
+            <div>
+              DC: {result.cableAreaMm2 > 0 ? `${result.cableAreaMm2}mm²` : '—'} · {result.dcHomerunMeters}m · ΔV {result.voltageDropPct.toFixed(2)}%
+            </div>
+            <div>
+              AC 3-Ph: {result.acCableAreaMm2 > 0 ? `${result.acCableAreaMm2}mm²` : '—'} · {result.acCableMeters}m ({result.submersibleCableMeters}m drop + {Math.round(result.surfaceCableRunM)}m surf.) · I≈{result.acMotorCurrentEstA.toFixed(1)}A est.
+            </div>
           </div>
         </div>
       </div>
@@ -130,9 +136,9 @@ export function ElectricalPrefsCard({
               sliderId="slider-aux"
               label="Auxiliary Load Energy"
               value={inputs.auxLoadKwh}
-              min={0.5}
-              max={20}
-              step={0.5}
+              min={SIZING_FIELD_LIMITS.auxLoadKwh.min}
+              max={SIZING_FIELD_LIMITS.auxLoadKwh.max}
+              step={SIZING_FIELD_LIMITS.auxLoadKwh.step}
               unit="kWh/d"
               tone="orange"
               withSlider

@@ -37,11 +37,19 @@ export function DcFlowConnector({
   );
 }
 
-export function AcFlowConnector({ submersibleCableMeters }: { submersibleCableMeters: number }) {
+export function AcFlowConnector({
+  submersibleCableMeters,
+  acCableAreaMm2,
+  acCableMeters,
+}: {
+  submersibleCableMeters: number;
+  acCableAreaMm2: number;
+  acCableMeters: number;
+}) {
   return (
     <div className="flex lg:flex-col items-center justify-center lg:w-[4%] shrink-0 py-1 lg:py-0 gap-1.5">
       <span className="font-mono text-[9.5px] font-bold text-[#38BDF8] whitespace-nowrap">
-        3-Ph AC
+        {acCableAreaMm2 > 0 ? `AC ${acCableAreaMm2}mm²` : '3-Ph AC'}
       </span>
       <svg viewBox="0 0 64 20" className="hidden lg:block w-full h-5 overflow-visible" aria-hidden="true">
         <defs>
@@ -91,7 +99,7 @@ export function AcFlowConnector({ submersibleCableMeters }: { submersibleCableMe
         <polygon points="4,17 10,17 7,23" fill="#38BDF8" />
       </svg>
       <span className="lg:hidden font-mono text-[#38BDF8] text-xs tabular-nums">
-        {submersibleCableMeters}m
+        {acCableMeters || submersibleCableMeters}m
       </span>
     </div>
   );

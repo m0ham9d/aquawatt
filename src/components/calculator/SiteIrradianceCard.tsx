@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, ChevronDown, Sun } from 'lucide-react';
 import { REGION_PRESETS } from '../../lib/calculations';
+import { SIZING_FIELD_LIMITS } from '../../lib/validation/sizingSchema';
 import type { RegionId, SizingInputs, SizingResult } from '../../types/solar';
 import { AnimatedNumber } from '../AnimatedNumber';
 import { MpptRangeBar } from './MpptRangeBar';
@@ -31,12 +32,12 @@ export function SiteIrradianceCard({
               01. Site &amp; Irradiance
             </h2>
             <div className="sm:hidden font-mono text-[10.5px] text-[#64748B] dark:text-slate-400 mt-0.5">
-              IEC 61724 // NASA SSE
+              Preliminary Site Inputs
             </div>
           </div>
         </div>
         <span className="hidden sm:inline font-mono text-[11.5px] text-[#64748B] dark:text-slate-400 whitespace-nowrap">
-          IEC 61724 // NASA SSE
+          Preliminary Site Inputs
         </span>
       </div>
 
@@ -68,9 +69,9 @@ export function SiteIrradianceCard({
             sliderId="slider-psh"
             label="Peak Sun Hours"
             value={inputs.psh}
-            min={3.5}
-            max={7.5}
-            step={0.1}
+            min={SIZING_FIELD_LIMITS.psh.min}
+            max={SIZING_FIELD_LIMITS.psh.max}
+            step={SIZING_FIELD_LIMITS.psh.step}
             unit="PSH"
             tone="orange"
             withSlider
@@ -82,18 +83,30 @@ export function SiteIrradianceCard({
           <TactileScrubber
             id="input-derating"
             sliderId="slider-derating"
-            label="Temp. Derating"
+            label="Array performance ratio"
             value={inputs.deratingFactor}
-            min={0.65}
-            max={0.92}
-            step={0.01}
-            unit="k_t"
+            min={SIZING_FIELD_LIMITS.deratingFactor.min}
+            max={SIZING_FIELD_LIMITS.deratingFactor.max}
+            step={SIZING_FIELD_LIMITS.deratingFactor.step}
+            unit="PR"
             tone="orange"
-            actionLabel={`IEC (${result.thermalDeratingKt.toFixed(2)})`}
-            onAction={() => onUpdate('deratingFactor', result.thermalDeratingKt)}
+            actionLabel={`IEC (${result.recommendedPerformanceRatio.toFixed(2)})`}
+            onAction={() => onUpdate('deratingFactor', result.recommendedPerformanceRatio)}
             withSlider
             onChange={(v) => onUpdate('deratingFactor', v)}
           />
+          {result.highPrNotice && (
+            <div
+              role="note"
+              data-testid="pr-high-notice"
+              className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-500/40 px-2.5 py-1.5 text-[10.5px] leading-snug text-amber-900 dark:text-amber-200"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#C2410C] dark:text-[#FFA233]" />
+              <span>
+                Saved/custom PR ({inputs.deratingFactor.toFixed(2)}) is above 0.80 — confirm array losses are not understated (default: 0.75).
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -103,9 +116,9 @@ export function SiteIrradianceCard({
             id="input-ambient-temp"
             label="Ambient Temp"
             value={inputs.ambientTempC ?? 42}
-            min={15}
-            max={55}
-            step={1}
+            min={SIZING_FIELD_LIMITS.ambientTempC.min}
+            max={SIZING_FIELD_LIMITS.ambientTempC.max}
+            step={SIZING_FIELD_LIMITS.ambientTempC.step}
             unit="°C"
             tone="orange"
             onChange={(v) => onUpdate('ambientTempC', v)}
@@ -114,9 +127,9 @@ export function SiteIrradianceCard({
             id="input-morning-temp"
             label="Min Morning"
             value={inputs.minMorningTempC ?? 12}
-            min={-5}
-            max={30}
-            step={1}
+            min={SIZING_FIELD_LIMITS.minMorningTempC.min}
+            max={SIZING_FIELD_LIMITS.minMorningTempC.max}
+            step={SIZING_FIELD_LIMITS.minMorningTempC.step}
             unit="°C"
             tone="cyan"
             onChange={(v) => onUpdate('minMorningTempC', v)}

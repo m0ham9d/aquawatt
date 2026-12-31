@@ -43,7 +43,7 @@ export function LandingHeader({
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] dark:bg-[#052E23]/80 border border-[#A7F3D0] dark:border-[#10B981]/30 text-[#047857] dark:text-[#34D399] font-mono text-[10px] font-semibold tracking-wider uppercase whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
-              <span>IEC-61724 LIVE</span>
+              <span>PRELIM. ESTIMATE</span>
             </span>
           </div>
 

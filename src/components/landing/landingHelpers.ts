@@ -26,7 +26,7 @@ export function getLandingStatusMeta(result: SizingResult): LandingStatusMeta {
 
   return {
     statusLabelDesktop: isOptimal
-      ? 'IEC 61724 Verified'
+      ? 'Preliminary Estimate'
       : isCritical
       ? 'Check Constraints'
       : 'Review Warnings',

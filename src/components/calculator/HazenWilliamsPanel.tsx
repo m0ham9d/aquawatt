@@ -1,4 +1,5 @@
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { SIZING_FIELD_LIMITS } from '../../lib/validation/sizingSchema';
 import type { PipeMaterial, SizingInputs, SizingResult } from '../../types/solar';
 import { TactileScrubber } from './TactileScrubber';
 
@@ -43,8 +44,8 @@ export function HazenWilliamsPanel({ inputs, result, onUpdate }: HazenWilliamsPa
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <TactileScrubber id="input-pipe-diam" label="Inner Diameter" value={inputs.pipeDiameterMm ?? 75} min={32} max={250} step={1} unit="mm" tone="cyan" onChange={(v) => onUpdate('pipeDiameterMm', v)} />
-        <TactileScrubber id="input-discharge-head" label="Discharge Head" value={inputs.dischargeHeadM ?? 0} min={0} max={60} step={1} unit="m" tone="cyan" onChange={(v) => onUpdate('dischargeHeadM', v)} />
+        <TactileScrubber id="input-pipe-diam" label="Inner Diameter" value={inputs.pipeDiameterMm ?? 75} min={SIZING_FIELD_LIMITS.pipeDiameterMm.min} max={SIZING_FIELD_LIMITS.pipeDiameterMm.max} step={SIZING_FIELD_LIMITS.pipeDiameterMm.step} unit="mm" tone="cyan" onChange={(v) => onUpdate('pipeDiameterMm', v)} />
+        <TactileScrubber id="input-discharge-head" label="Discharge Head" value={inputs.dischargeHeadM ?? 0} min={SIZING_FIELD_LIMITS.dischargeHeadM.min} max={SIZING_FIELD_LIMITS.dischargeHeadM.max} step={SIZING_FIELD_LIMITS.dischargeHeadM.step} unit="m" tone="cyan" onChange={(v) => onUpdate('dischargeHeadM', v)} />
       </div>
 
       {(result.pipeInfeasible || result.pipeVelocityWarning) && (

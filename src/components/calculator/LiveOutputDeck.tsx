@@ -64,26 +64,44 @@ export function LiveOutputDeck({
               }`}
             />
           </span>
-          <span>{isOptimal && vdOk && !frictionWarning ? 'IEC 61724 Verified' : 'Review Required'}</span>
+          <span>
+            {!result.feasible
+              ? 'Infeasible Design'
+              : isOptimal && vdOk && !frictionWarning
+              ? 'Within Modeled Bounds'
+              : 'Review Required'}
+          </span>
         </span>
       </div>
 
-      <div className="rounded-xl bg-[#F8FAFC] dark:bg-[#0B101A] border border-[#DCE5F0] dark:border-[#1E293B] p-4 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#475569] dark:text-slate-400">
-            Required PV Array
+      <div className="rounded-xl bg-[#F8FAFC] dark:bg-[#0B101A] border border-[#DCE5F0] dark:border-[#1E293B] p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#475569] dark:text-slate-400">
+              Required PV Array
+            </div>
+            <div className="mt-1 font-mono text-[12px] font-medium text-[#334155] dark:text-slate-300 tabular-nums">
+              {result.stringsCount} String{result.stringsCount === 1 ? '' : 's'} × {result.panelCount} Modules ({result.panelSpec.watt}W)
+            </div>
+            <div className="mt-0.5 font-mono text-[10.5px] text-[#64748B] dark:text-slate-500 tabular-nums">
+              {result.totalDailyEnergyKwh.toFixed(1)} kWh/d · {result.arrayAreaM2.toFixed(1)} m²
+            </div>
           </div>
-          <div className="mt-1 font-mono text-[12px] font-medium text-[#334155] dark:text-slate-300 tabular-nums">
-            {result.stringsCount} String{result.stringsCount === 1 ? '' : 's'} × {result.panelCount} Modules ({result.panelSpec.watt}W)
-          </div>
-          <div className="mt-0.5 font-mono text-[10.5px] text-[#64748B] dark:text-slate-500 tabular-nums">
-            {result.totalDailyEnergyKwh.toFixed(1)} kWh/d · {result.arrayAreaM2.toFixed(1)} m²
+          <div className="text-end shrink-0">
+            <div className="font-mono text-[28px] xl:text-[32px] font-bold tracking-tight text-[#C2410C] dark:text-[#FFA233] leading-none tabular-nums whitespace-nowrap">
+              <AnimatedNumber value={result.arrayKw} decimals={2} /> <span className="text-[20px] xl:text-[22px]">kWp</span>
+            </div>
           </div>
         </div>
-        <div className="text-end shrink-0">
-          <div className="font-mono text-[28px] xl:text-[32px] font-bold tracking-tight text-[#C2410C] dark:text-[#FFA233] leading-none tabular-nums whitespace-nowrap">
-            <AnimatedNumber value={result.arrayKw} decimals={2} /> <span className="text-[20px] xl:text-[22px]">kWp</span>
-          </div>
+        <div
+          data-testid="calculator-pv-formula"
+          className="pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] font-mono text-[10.5px] text-[#475569] dark:text-slate-400 tabular-nums break-words"
+        >
+          <span className="font-semibold text-[#0F172A] dark:text-slate-200 me-1.5">PV_req:</span>
+          {result.pvFormula}
+          <span className="block text-[9.5px] text-[#64748B] dark:text-slate-500 mt-0.5">
+            η_motor = {result.motorEff.toFixed(2)}, η_VFD = {result.vfdEff.toFixed(2)} (UNVERIFIED — confirm with datasheet)
+          </span>
         </div>
       </div>
 
@@ -152,10 +170,11 @@ export function LiveOutputDeck({
               [Vmp@<AnimatedNumber value={result.cellTempC} decimals={0} />°C: <AnimatedNumber value={result.stringVmpHot} decimals={0} suffix="V" />]
             </span>
             <span>
-              {result.pipeInfeasible || result.pipeVelocityWarning ? result.validation.detailEn
+              {!result.feasible ? result.blockersEn[0]
+              : result.pipeInfeasible || result.pipeVelocityWarning ? result.validation.detailEn
               : result.voltageDropWarning ? `DC Voltage Drop alert at ${result.ambientTempC}°C: ${result.voltageDropPct.toFixed(2)}% exceeds 2.5% limit (cable: ${result.cableAreaMm2} mm²).`
               : result.mpptStatus === 'low' ? `MPPT alert at ${result.cellTempC.toFixed(0)}°C cell temp: Vmp_hot (${result.stringVmpHot.toFixed(0)}V) falls below VFD min (${result.vfdSpec.mpptMinV}V).`
-              : isOptimal ? `MPPT (${result.cellTempC.toFixed(0)}°C cell), pump margin & DC drop (≤2.5% @ ${result.ambientTempC}°C) are within IEC limits.`
+              : isOptimal ? `MPPT (${result.cellTempC.toFixed(0)}°C cell), pump margin & DC drop (≤2.5% @ ${result.ambientTempC}°C) are within modeled bounds.`
               : result.validation.titleEn}
             </span>
           </div>
@@ -171,7 +190,7 @@ export function LiveOutputDeck({
           onClick={() => goTo('report')}
           className="w-full h-[46px] rounded-full bg-[#C2410C] hover:bg-[#9A3412] dark:bg-[#FFA233] dark:hover:bg-[#F59E0B] text-white dark:text-[#0B1120] text-[13.5px] font-bold flex items-center justify-center gap-2 shadow-[0_10px_24px_-8px_rgba(194,65,12,0.5)] dark:shadow-[0_10px_28px_-8px_rgba(255,162,51,0.4)] transition-colors cursor-pointer"
         >
-          <span>Generate Bankable PDF Proposal</span>
+          <span>Generate Preliminary PDF Estimate</span>
           <ArrowRight className="w-4 h-4" />
         </button>
         <button

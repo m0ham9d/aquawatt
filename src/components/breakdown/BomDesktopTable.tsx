@@ -14,6 +14,8 @@ interface BomDesktopTableProps {
   reportLang: ReportLang;
   isExporting: boolean;
   exportError: string | null;
+  exportDisabled?: boolean;
+  exportBlockedReason?: string | null;
   onSelectFilter: (filter: FilterGroup) => void;
   onPriceInput: (itemId: string, rawValue: string) => void;
   onResetBomOverrides: () => void;
@@ -30,6 +32,8 @@ export function BomDesktopTable({
   reportLang,
   isExporting,
   exportError,
+  exportDisabled = false,
+  exportBlockedReason = null,
   onSelectFilter,
   onPriceInput,
   onResetBomOverrides,
@@ -153,7 +157,12 @@ export function BomDesktopTable({
 
           <div className="flex items-center gap-2.5 flex-wrap">
             <ReportLangToggle value={reportLang} onChange={onSelectReportLang} />
-            <ReportExportButton lang={reportLang} isExporting={isExporting} onExport={onExportPdf} />
+            <ReportExportButton
+              lang={reportLang}
+              isExporting={isExporting}
+              disabled={exportDisabled}
+              onExport={onExportPdf}
+            />
             <button
               type="button"
               onClick={() => onNavigate('report')}
@@ -164,6 +173,18 @@ export function BomDesktopTable({
             </button>
           </div>
         </div>
+        {exportBlockedReason && (
+          <p
+            role="alert"
+            dir={reportLang === 'ar' ? 'rtl' : 'ltr'}
+            data-testid="breakdown-export-blocked-msg"
+            className={`rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300 ${
+              reportLang === 'ar' ? 'font-arabic tracking-normal' : ''
+            }`}
+          >
+            {exportBlockedReason}
+          </p>
+        )}
         {exportError && (
           <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400 text-end">
             {exportError}

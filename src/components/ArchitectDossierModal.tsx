@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BadgeCheck, ExternalLink, Linkedin, Mail, MessageCircle, Phone, Sparkles, X } from 'lucide-react';
+import { ExternalLink, Linkedin, Mail, MessageCircle, Phone, Sparkles, X } from 'lucide-react';
 import { ContactRail } from './dossier/ContactRail';
 
 interface ArchitectDossierModalProps {
@@ -135,8 +135,7 @@ export function ArchitectDossierModal({ isOpen, onClose }: ArchitectDossierModal
                       <>
                         <span>LinkedIn</span>
                         <span className="inline-flex items-center gap-0.5 text-[#0EA5E9] font-semibold">
-                          <BadgeCheck className="w-3 h-3" />
-                          <span>Verified</span>
+                          <span>Official</span>
                         </span>
                       </>
                     }

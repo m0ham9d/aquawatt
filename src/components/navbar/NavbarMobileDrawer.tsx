@@ -10,6 +10,8 @@ interface NavbarMobileDrawerProps {
   activeScreen: ScreenId;
   savedCount: number;
   ctaLabel: string;
+  exportDisabled?: boolean;
+  exportBlockedReason?: string;
   onClose: () => void;
   onNavClick: (screen: ScreenId) => void;
   onOpenProjects: () => void;
@@ -23,6 +25,8 @@ export function NavbarMobileDrawer({
   activeScreen,
   savedCount,
   ctaLabel,
+  exportDisabled = false,
+  exportBlockedReason,
   onClose,
   onNavClick,
   onOpenProjects,
@@ -136,15 +140,22 @@ export function NavbarMobileDrawer({
               </button>
             </div>
 
-            <div className="p-4 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+            <div className="p-4 border-t border-[#E2E8F0] dark:border-[#1E293B] space-y-2">
               <button
                 type="button"
                 onClick={onPrimaryCta}
-                className="w-full h-11 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                disabled={exportDisabled}
+                title={exportDisabled ? exportBlockedReason : undefined}
+                className="w-full h-11 rounded-full bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-55 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <span>{ctaLabel}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+              {exportDisabled && exportBlockedReason && (
+                <p role="alert" className="text-[11px] font-medium text-rose-600 dark:text-rose-400 leading-snug">
+                  {exportBlockedReason}
+                </p>
+              )}
             </div>
           </motion.aside>
         </>

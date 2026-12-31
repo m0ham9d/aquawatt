@@ -25,35 +25,60 @@ export const panelWattageSchema = z.union([z.literal(550), z.literal(600), z.lit
 export const pipeMaterialSchema = z.enum(['pvc', 'steel']);
 export const themeModeSchema = z.enum(['dark', 'light']);
 
+export const SIZING_FIELD_LIMITS = {
+  psh: { min: 2.0, max: 8.5, step: 0.1, label: 'Peak Sun Hours (PSH)' },
+  deratingFactor: { min: 0.55, max: 0.95, step: 0.01, label: 'Array performance ratio' },
+  dailyFlowM3: { min: 1, max: 2000, step: 5, label: 'Daily water volume (m³/day)' },
+  staticHeadM: { min: 5, max: 400, step: 1, label: 'Static water level (m)' },
+  drawdownM: { min: 0, max: 100, step: 1, label: 'Dynamic drawdown (m)' },
+  frictionLossPct: { min: 0, max: 45, step: 1, label: 'Friction loss (%)' },
+  pumpEfficiencyPct: { min: 30, max: 88, step: 1, label: 'Pump efficiency (%)' },
+  auxLoadKwh: { min: 0, max: 100, step: 0.5, label: 'Auxiliary load (kWh/day)' },
+  cableRunM: { min: 5, max: 300, step: 5, label: 'Cable run (m)' },
+  surfaceCableRunM: { min: 0, max: 500, step: 5, label: 'Surface AC cable run (m)' },
+  dieselPriceEgp: { min: 5, max: 60, step: 0.5, label: 'Diesel price (EGP/L)' },
+  pipeLengthM: { min: 5, max: 2000, step: 10, label: 'Pipe length (m)' },
+  pipeDiameterMm: { min: 25, max: 315, step: 1, label: 'Pipe inner diameter (mm)' },
+  dischargeHeadM: { min: 0, max: 100, step: 1, label: 'Discharge head (m)' },
+  ambientTempC: { min: -10, max: 60, step: 1, label: 'Ambient temperature (°C)' },
+  minMorningTempC: { min: -20, max: 35, step: 1, label: 'Min morning temperature (°C)' },
+} as const;
+
 export const sizingInputsSchema = z.object({
   projectName: z
     .string()
     .transform((v) => sanitizeInputText(v, 80) || DEFAULT_INPUTS.projectName),
   regionId: regionIdSchema,
-  psh: finiteNumber(2.0, 8.5, 'Peak Sun Hours (PSH)'),
-  deratingFactor: finiteNumber(0.55, 0.95, 'Derating factor'),
-  dailyFlowM3: finiteNumber(1, 2000, 'Daily water volume (m³/day)'),
-  staticHeadM: finiteNumber(5, 400, 'Static water level (m)'),
-  drawdownM: finiteNumber(0, 100, 'Dynamic drawdown (m)'),
-  frictionLossPct: finiteNumber(0, 45, 'Friction loss (%)'),
-  pumpEfficiencyPct: finiteNumber(30, 88, 'Pump efficiency (%)'),
+  psh: finiteNumber(SIZING_FIELD_LIMITS.psh.min, SIZING_FIELD_LIMITS.psh.max, SIZING_FIELD_LIMITS.psh.label),
+  deratingFactor: finiteNumber(SIZING_FIELD_LIMITS.deratingFactor.min, SIZING_FIELD_LIMITS.deratingFactor.max, SIZING_FIELD_LIMITS.deratingFactor.label),
+  dailyFlowM3: finiteNumber(SIZING_FIELD_LIMITS.dailyFlowM3.min, SIZING_FIELD_LIMITS.dailyFlowM3.max, SIZING_FIELD_LIMITS.dailyFlowM3.label),
+  staticHeadM: finiteNumber(SIZING_FIELD_LIMITS.staticHeadM.min, SIZING_FIELD_LIMITS.staticHeadM.max, SIZING_FIELD_LIMITS.staticHeadM.label),
+  drawdownM: finiteNumber(SIZING_FIELD_LIMITS.drawdownM.min, SIZING_FIELD_LIMITS.drawdownM.max, SIZING_FIELD_LIMITS.drawdownM.label),
+  frictionLossPct: finiteNumber(SIZING_FIELD_LIMITS.frictionLossPct.min, SIZING_FIELD_LIMITS.frictionLossPct.max, SIZING_FIELD_LIMITS.frictionLossPct.label),
+  pumpEfficiencyPct: finiteNumber(SIZING_FIELD_LIMITS.pumpEfficiencyPct.min, SIZING_FIELD_LIMITS.pumpEfficiencyPct.max, SIZING_FIELD_LIMITS.pumpEfficiencyPct.label),
   panelWatt: panelWattageSchema,
   includeAuxLoads: z.boolean(),
-  auxLoadKwh: finiteNumber(0, 100, 'Auxiliary load (kWh/day)'),
-  cableRunM: finiteNumber(5, 300, 'Cable run (m)'),
-  dieselPriceEgp: finiteNumber(5, 60, 'Diesel price (EGP/L)'),
+  auxLoadKwh: finiteNumber(SIZING_FIELD_LIMITS.auxLoadKwh.min, SIZING_FIELD_LIMITS.auxLoadKwh.max, SIZING_FIELD_LIMITS.auxLoadKwh.label),
+  cableRunM: finiteNumber(SIZING_FIELD_LIMITS.cableRunM.min, SIZING_FIELD_LIMITS.cableRunM.max, SIZING_FIELD_LIMITS.cableRunM.label),
+  dieselPriceEgp: finiteNumber(SIZING_FIELD_LIMITS.dieselPriceEgp.min, SIZING_FIELD_LIMITS.dieselPriceEgp.max, SIZING_FIELD_LIMITS.dieselPriceEgp.label),
   useHazenWilliams: z.boolean().optional(),
   pipeMaterial: pipeMaterialSchema.optional(),
-  pipeLengthM: finiteNumber(5, 2000, 'Pipe length (m)').optional(),
-  pipeDiameterMm: finiteNumber(25, 315, 'Pipe inner diameter (mm)').optional(),
-  dischargeHeadM: finiteNumber(0, 100, 'Discharge head (m)').optional(),
-  ambientTempC: finiteNumber(-10, 60, 'Ambient temperature (°C)').optional(),
-  minMorningTempC: finiteNumber(-20, 35, 'Min morning temperature (°C)').optional(),
+  pipeLengthM: finiteNumber(SIZING_FIELD_LIMITS.pipeLengthM.min, SIZING_FIELD_LIMITS.pipeLengthM.max, SIZING_FIELD_LIMITS.pipeLengthM.label).optional(),
+  pipeDiameterMm: finiteNumber(SIZING_FIELD_LIMITS.pipeDiameterMm.min, SIZING_FIELD_LIMITS.pipeDiameterMm.max, SIZING_FIELD_LIMITS.pipeDiameterMm.label).optional(),
+  dischargeHeadM: finiteNumber(SIZING_FIELD_LIMITS.dischargeHeadM.min, SIZING_FIELD_LIMITS.dischargeHeadM.max, SIZING_FIELD_LIMITS.dischargeHeadM.label).optional(),
+  ambientTempC: finiteNumber(SIZING_FIELD_LIMITS.ambientTempC.min, SIZING_FIELD_LIMITS.ambientTempC.max, SIZING_FIELD_LIMITS.ambientTempC.label).optional(),
+  minMorningTempC: finiteNumber(SIZING_FIELD_LIMITS.minMorningTempC.min, SIZING_FIELD_LIMITS.minMorningTempC.max, SIZING_FIELD_LIMITS.minMorningTempC.label).optional(),
+  surfaceCableRunM: finiteNumber(SIZING_FIELD_LIMITS.surfaceCableRunM.min, SIZING_FIELD_LIMITS.surfaceCableRunM.max, SIZING_FIELD_LIMITS.surfaceCableRunM.label).optional(),
 });
 
 export const bomOverridesSchema = z.record(
   z.string().min(1).max(64),
   finiteNumber(0, 5_000_000, 'BOM unit price (EGP)')
+);
+
+export const bomItemSignaturesSchema = z.record(
+  z.string().min(1).max(64),
+  z.string().max(120)
 );
 
 export const reportSettingsSchema = z.object({
@@ -68,7 +93,6 @@ export const reportSettingsSchema = z.object({
   showCost: z.boolean(),
   showRoiChart: z.boolean(),
   showFormulas: z.boolean(),
-  showQrSeal: z.boolean(),
   minimalTemplate: z.boolean(),
 });
 
@@ -77,6 +101,8 @@ export const savedProjectSchema = z.object({
   name: z.string().transform((v) => sanitizeInputText(v, 80) || 'Untitled Project'),
   updatedAt: z.string().min(1).max(64),
   inputs: sizingInputsSchema,
+  bomOverrides: bomOverridesSchema.optional(),
+  bomItemSignatures: bomItemSignaturesSchema.optional(),
 });
 
 export const savedProjectsListSchema = z.array(savedProjectSchema).max(50);

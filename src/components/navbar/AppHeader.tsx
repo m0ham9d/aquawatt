@@ -12,6 +12,8 @@ interface AppHeaderProps {
   savedCount: number;
   ctaLabel: string;
   isReport: boolean;
+  exportDisabled?: boolean;
+  exportBlockedReason?: string;
   onNavClick: (screen: ScreenId) => void;
   onToggleTheme: () => void;
   onOpenProjects: () => void;
@@ -26,6 +28,8 @@ export function AppHeader({
   savedCount,
   ctaLabel,
   isReport,
+  exportDisabled = false,
+  exportBlockedReason,
   onNavClick,
   onToggleTheme,
   onOpenProjects,
@@ -113,7 +117,9 @@ export function AppHeader({
           <button
             type="button"
             onClick={onPrimaryCta}
-            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+            disabled={isReport && exportDisabled}
+            title={isReport && exportDisabled ? exportBlockedReason : undefined}
+            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-55 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
           >
             {isReport && <Printer className="w-3.5 h-3.5" />}
             <span>{ctaLabel}</span>

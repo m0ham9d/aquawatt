@@ -3,6 +3,7 @@ import { AlertTriangle, GitBranch } from 'lucide-react';
 import { PUMP_CURVE_DISCLAIMER_EN } from '../lib/calculations';
 import type { ScreenId, SizingInputs, SizingResult } from '../types/solar';
 import { AnimatedNumber } from './AnimatedNumber';
+import { BlockersBanner } from './common';
 import {
   AcFlowConnector,
   DcFlowConnector,
@@ -65,10 +66,17 @@ export function TopologyScreen({ inputs, result, onNavigate }: TopologyScreenPro
               Cold Voc: <AnimatedNumber value={result.stringVocCold} decimals={0} suffix="V" />
             </span>
             <span className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900/80 dark:backdrop-blur-xl border border-[#E2E8F0] dark:border-slate-800/80 text-[#334155] dark:text-slate-300 font-semibold">
-              IEC 60364-7-712
+              Preliminary Estimate
             </span>
           </div>
         </div>
+
+        {!result.feasible && (
+          <BlockersBanner
+            blockers={result.blockersEn}
+            testId="topology-blockers-banner"
+          />
+        )}
 
         <section className="surface-card rounded-2xl p-5 sm:p-7 lg:p-8 dark:bg-slate-900/80 dark:backdrop-blur-xl dark:border-slate-800/80 dark:shadow-[0_8px_32px_rgba(0,0,0,0.37)]">
           <div className="flex flex-col lg:flex-row lg:items-stretch justify-between gap-4 lg:gap-0">
@@ -78,10 +86,14 @@ export function TopologyScreen({ inputs, result, onNavigate }: TopologyScreenPro
               dcHomerunMeters={result.dcHomerunMeters}
             />
             <PowerConversionNode result={result} />
-            <AcFlowConnector submersibleCableMeters={result.submersibleCableMeters} />
+            <AcFlowConnector
+              submersibleCableMeters={result.submersibleCableMeters}
+              acCableAreaMm2={result.acCableAreaMm2}
+              acCableMeters={result.acCableMeters}
+            />
             <BoreholeDriveNode inputs={inputs} result={result} />
             <HydraulicFlowConnector
-              pipeLabel={inputs.useHazenWilliams ? `${result.pipeDiameterMm}mm` : 'HDPE'}
+              pipeLabel={`${inputs.pipeMaterial === 'steel' ? 'Steel' : 'PVC'} ${result.pipeDiameterMm}mm`}
               designFlowM3Hr={result.designFlowM3Hr}
               hydraulicDurationSec={hydraulicDurationSec}
             />
@@ -91,7 +103,7 @@ export function TopologyScreen({ inputs, result, onNavigate }: TopologyScreenPro
           <div className="mt-6 pt-5 border-t border-[#E2E8F0] dark:border-slate-800/80 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
             <div className="lg:col-span-6 rounded-xl bg-[#F8FAFC] dark:bg-slate-950/70 border border-[#E2E8F0] dark:border-slate-800/80 px-4 py-3 font-mono text-xs tabular-nums">
               <div className="text-[10px] uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-1">
-                Verified TDH Formula
+                TDH Formula Breakdown
               </div>
               <div className="font-semibold text-[#0EA5E9]">{result.tdhFormula}</div>
             </div>

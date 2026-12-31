@@ -1,6 +1,6 @@
 import { ResponsiveContainer, LineChart, Line, ReferenceLine, ReferenceDot } from 'recharts';
 import { AlertTriangle, ArrowLeft, ArrowRight } from 'lucide-react';
-import { formatEgp } from '../../lib/calculations';
+import { formatEgp, formatSignedEgp } from '../../lib/calculations';
 import type { ReportTranslation } from '../../lib/i18n/reportTranslations';
 import type { ReportSettings, SizingInputs, SizingResult } from '../../types/solar';
 
@@ -21,8 +21,68 @@ export function ReportSections({
 }: ReportSectionsProps) {
   const ArrowIcon = copy.dir === 'rtl' ? ArrowLeft : ArrowRight;
 
+  const isAr = copy.lang === 'ar';
+  const valLevel = result.validation.level;
+  const valStatusLabel =
+    valLevel === 'critical'
+      ? copy.validationStatusCritical
+      : valLevel === 'warning'
+      ? copy.validationStatusWarning
+      : copy.validationStatusOptimal;
+  const valTitle = isAr ? result.validation.titleAr : result.validation.titleEn;
+  const valWarnings = isAr ? result.validation.warningsAr : result.validation.warningsEn;
+  const valDetail = isAr ? result.validation.detailAr : result.validation.detailEn;
+  const valStyles =
+    valLevel === 'critical'
+      ? 'bg-rose-50 border-rose-300 text-rose-900'
+      : valLevel === 'warning'
+      ? 'bg-amber-50 border-amber-300 text-amber-900'
+      : 'bg-emerald-50 border-emerald-300 text-emerald-900';
+
   return (
     <>
+      {!result.feasible && (
+        <section
+          role="alert"
+          data-testid="report-blockers-box"
+          className="print-avoid-break rounded-xl border-2 border-rose-400 bg-rose-50 px-4 py-3 text-[11px] leading-snug text-rose-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <strong className="text-[11.5px] font-bold">{copy.blockersBoxTitle}</strong>
+            <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9.5px] font-bold">
+              {copy.infeasibleBadge}
+            </span>
+          </div>
+          <ul className="mt-1 list-disc ps-5 space-y-0.5 text-[10.5px]">
+            {(isAr ? result.blockersAr : result.blockersEn).map((b, idx) => (
+              <li key={idx}>{b}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section
+        data-testid="report-validation-box"
+        className={`print-avoid-break rounded-xl border px-4 py-3 text-[11px] leading-snug ${valStyles}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <strong className="text-[11.5px] font-bold">{copy.validationBoxTitle}</strong>
+          <span className="px-2 py-0.5 rounded-full bg-white/80 border border-current text-[9.5px] font-bold">
+            {copy.validationLevelPrefix}: {valStatusLabel} (<span dir="ltr" className="font-mono">{valLevel}</span>)
+          </span>
+        </div>
+        <div className="font-semibold text-[10.5px]">{valTitle}</div>
+        {valWarnings.length > 0 ? (
+          <ul className="mt-1.5 list-disc ps-5 space-y-0.5 text-[10.5px]">
+            {valWarnings.map((warning, idx) => (
+              <li key={idx}>{warning}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-[10.5px]">{valDetail}</p>
+        )}
+      </section>
+
       <section className="print-avoid-break grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
           <div className="text-[10px] font-semibold text-[#64748B]">{copy.pvArrayLabel}</div>
@@ -41,12 +101,28 @@ export function ReportSections({
         </div>
         <div className="p-3.5 rounded-xl bg-[#0B1120] text-white">
           <div className="text-[10px] font-semibold text-slate-400">{copy.paybackLabel}</div>
-          <div className="mt-1 text-lg font-bold text-[#F97316] tabular-nums flex items-baseline gap-1.5">
-            <span dir="ltr" className="font-mono">{result.paybackYears.toFixed(1)}</span>
-            <span className={copy.dir === 'rtl' ? 'font-arabic text-base tracking-normal' : 'font-mono'}>{copy.yearsUnit}</span>
+          <div className="mt-1 text-lg font-bold text-[#F97316] tabular-nums flex items-baseline gap-1.5 leading-tight">
+            {!result.financeApplicable ? (
+              <span className="text-xs font-semibold text-slate-200">{copy.financeNotApplicable}</span>
+            ) : result.paybackStatus === 'immediate' ? (
+              <span className="text-sm font-bold text-[#34D399]">{copy.paybackImmediate}</span>
+            ) : result.paybackStatus === 'no_payback' || result.paybackYears === null ? (
+              <span className="text-[11px] font-bold text-amber-300 leading-snug">{copy.paybackNoFiveYear}</span>
+            ) : (
+              <>
+                <span dir="ltr" className="font-mono">{result.paybackYears.toFixed(1)}</span>
+                <span className={copy.dir === 'rtl' ? 'font-arabic text-base tracking-normal' : 'font-mono'}>{copy.yearsUnit}</span>
+              </>
+            )}
           </div>
           <div className={`${copy.dir === 'rtl' ? 'font-arabic text-[10.5px] tracking-normal' : 'font-mono text-[10px]'} font-semibold text-[#10B981] mt-0.5`}>
-            {breakEvenMonth ? `${copy.monthPrefix} ${breakEvenMonth}` : copy.verifiedBadge}
+            {!result.financeApplicable
+              ? copy.financeNotApplicable
+              : result.paybackStatus === 'immediate'
+              ? `${copy.monthPrefix} 0`
+              : breakEvenMonth !== null
+              ? `${copy.monthPrefix} ${breakEvenMonth}`
+              : copy.paybackNoFiveYear}
           </div>
         </div>
       </section>
@@ -68,7 +144,7 @@ export function ReportSections({
               <div className="flex items-center justify-between gap-2 mb-3">
                 <h3 className="text-xs font-bold text-[#0F172A]">{copy.topologyTitle}</h3>
                 <span dir="ltr" className="font-mono text-[10px] font-semibold text-[#0EA5E9] tabular-nums">
-                  {result.stringsCount}S×{result.panelsPerString}P · Vmp {result.stringVmpHot.toFixed(0)}V
+                  {result.panelsPerString}S x {result.stringsCount}P · Vmp {result.stringVmpHot.toFixed(0)}V
                 </span>
               </div>
               <div className="flex items-center justify-between gap-1.5">
@@ -99,17 +175,52 @@ export function ReportSections({
             <div className={`p-4 rounded-xl border border-[#E2E8F0] bg-white flex flex-col justify-between ${settings.showTopology ? 'sm:col-span-5' : 'sm:col-span-12'}`}>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold text-[#0F172A]">{copy.roiTitle}</h3>
-                {breakEvenMonth !== null && (
+                {!result.financeApplicable ? (
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9.5px] font-bold">
+                    {copy.financeNotApplicable}
+                  </span>
+                ) : result.paybackStatus === 'immediate' ? (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[9.5px] font-bold">
+                    {copy.paybackImmediate}
+                  </span>
+                ) : breakEvenMonth !== null ? (
                   <span dir="ltr" className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-mono text-[9.5px] font-bold tabular-nums">
                     M{breakEvenMonth}
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[9.5px] font-bold">
+                    {copy.paybackNoFiveYear}
                   </span>
                 )}
               </div>
               <div className="flex items-end justify-between gap-2 mt-2">
                 <div>
                   <div className="text-[11px] font-bold text-[#0F172A]">{copy.roiNetSavings}</div>
-                  <div dir="ltr" className="font-mono text-[10.5px] font-bold text-[#10B981] tabular-nums">
-                    +{formatEgp(result.fiveYearNetSavingsEgp, true)} {copy.currency}
+                  <div
+                    dir="ltr"
+                    className={`font-mono text-[10.5px] font-bold tabular-nums ${
+                      !result.financeApplicable
+                        ? 'text-slate-500'
+                        : result.fiveYearNetSavingsEgp >= 0
+                        ? 'text-[#10B981]'
+                        : 'text-[#C2410C]'
+                    }`}
+                  >
+                    {result.financeApplicable
+                      ? `${formatSignedEgp(result.fiveYearNetSavingsEgp, true)} ${copy.currency}`
+                      : copy.financeNotApplicable}
+                  </div>
+                  <div className="text-[9px] text-[#64748B] mt-0.5">
+                    {copy.roiIrrLabel}:{' '}
+                    <span dir="ltr" className="font-mono font-semibold text-[#0F172A]">
+                      {!result.financeApplicable
+                        ? copy.financeNotApplicable
+                        : result.irrPct === null
+                        ? result.paybackStatus === 'immediate'
+                          ? copy.paybackImmediate
+                          : copy.financeNotApplicable
+                        : `${result.irrPct.toFixed(1)}%`}
+                    </span>
                   </div>
                 </div>
                 <div className="h-12 w-28 shrink-0" dir="ltr">
@@ -127,6 +238,9 @@ export function ReportSections({
                   </ResponsiveContainer>
                 </div>
               </div>
+              <p className="mt-2 pt-1.5 border-t border-[#F1F5F9] text-[8.5px] leading-snug text-[#64748B]">
+                {copy.roiAssumptionsNote} (<span dir="ltr" className="font-mono">{formatEgp(result.dieselGensetCapexEgp)} {copy.currency}</span>)
+              </p>
             </div>
           )}
         </section>
@@ -144,6 +258,9 @@ export function ReportSections({
             <div>
               <div className={`font-bold text-[#0F172A] ${copy.dir === 'rtl' ? 'font-arabic tracking-normal' : 'font-mono'}`}>{copy.tdhLabel}</div>
               <div dir="ltr" className="font-mono text-[#475569] mt-0.5">{result.tdhFormula}</div>
+              {!inputs.useHazenWilliams && (
+                <div className="text-[9px] text-[#64748B] mt-0.5">{copy.frictionRoughEstimateNote}</div>
+              )}
             </div>
             <div>
               <div className={`font-bold text-[#0F172A] ${copy.dir === 'rtl' ? 'font-arabic tracking-normal' : 'font-mono'}`}>{copy.hydEnergyLabel}</div>
@@ -153,8 +270,11 @@ export function ReportSections({
             </div>
             <div>
               <div className={`font-bold text-[#0F172A] ${copy.dir === 'rtl' ? 'font-arabic tracking-normal' : 'font-mono'}`}>{copy.pvReqLabel}</div>
-              <div dir="ltr" className="font-mono text-[#475569] mt-0.5">
-                {result.totalDailyEnergyKwh.toFixed(1)}÷({inputs.psh}×{inputs.deratingFactor.toFixed(2)}) = <strong>{result.requiredPvKw.toFixed(2)}</strong>
+              <div dir="ltr" className="font-mono text-[#475569] mt-0.5 break-words">
+                {result.pvFormula}
+              </div>
+              <div dir="ltr" className="font-mono text-[9px] text-[#64748B] mt-0.5">
+                η_motor = {result.motorEff.toFixed(2)}, η_VFD = {result.vfdEff.toFixed(2)} (UNVERIFIED)
               </div>
             </div>
           </div>

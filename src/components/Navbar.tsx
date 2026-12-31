@@ -14,6 +14,8 @@ interface NavbarProps {
   onOpenProjects: () => void;
   onOpenDossier: () => void;
   isLanding?: boolean;
+  exportDisabled?: boolean;
+  exportBlockedReason?: string;
 }
 
 export function Navbar({
@@ -26,6 +28,8 @@ export function Navbar({
   onOpenProjects,
   onOpenDossier,
   isLanding = false,
+  exportDisabled = false,
+  exportBlockedReason,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -38,6 +42,7 @@ export function Navbar({
   };
 
   const handlePrimaryCta = () => {
+    if (isReport && exportDisabled) return;
     setMobileMenuOpen(false);
     if (isReport) {
       window.print();
@@ -73,6 +78,8 @@ export function Navbar({
           savedCount={savedCount}
           ctaLabel={ctaLabel}
           isReport={isReport}
+          exportDisabled={isReport && exportDisabled}
+          exportBlockedReason={exportBlockedReason}
           onNavClick={handleNavClick}
           onToggleTheme={onToggleTheme}
           onOpenProjects={onOpenProjects}
@@ -87,6 +94,8 @@ export function Navbar({
         activeScreen={activeScreen}
         savedCount={savedCount}
         ctaLabel={ctaLabel}
+        exportDisabled={isReport && exportDisabled}
+        exportBlockedReason={exportBlockedReason}
         onClose={() => setMobileMenuOpen(false)}
         onNavClick={handleNavClick}
         onOpenProjects={onOpenProjects}

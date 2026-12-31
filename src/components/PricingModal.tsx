@@ -33,8 +33,8 @@ const FEATURE_HIGHLIGHT_TEXT: Record<GatedFeature, { en: string; ar: string; pla
     plan: 'PRO',
   },
   clean_pdf: {
-    en: 'Remove the demo watermark and export clean bankable PDF certificates with Pro.',
-    ar: 'أزل العلامة المائية التجريبية وصدّر شهادات PDF احترافية مع باقة Pro.',
+    en: 'Remove the demo watermark and export clean preliminary PDF reports with Pro.',
+    ar: 'أزل العلامة المائية التجريبية وصدّر تقارير PDF مبدئية بدون علامة مائية مع باقة Pro.',
     plan: 'PRO',
   },
   unlimited_projects: {
@@ -43,8 +43,8 @@ const FEATURE_HIGHLIGHT_TEXT: Record<GatedFeature, { en: string; ar: string; pla
     plan: 'PRO',
   },
   custom_logo: {
-    en: 'Upload your white-label company logo onto PDF certificates with Enterprise.',
-    ar: 'ارفع شعار شركتك الخاص على شهادات PDF مع باقة Enterprise.',
+    en: 'Upload your white-label company logo onto PDF estimate reports with Enterprise.',
+    ar: 'ارفع شعار شركتك الخاص على تقارير التقدير PDF مع باقة Enterprise.',
     plan: 'ENTERPRISE',
   },
   whatsapp_share: {
@@ -138,14 +138,14 @@ export function PricingModal({ lang }: PricingModalProps) {
       icon: Zap,
       featuresEn: [
         'Unlimited on-screen sizing calculations',
-        'Hazen-Williams & IEC cell temp physics',
+        'Hazen-Williams & cell temperature physics',
         'Up to 3 saved projects locally',
-        'Watermarked PDF demo certificate',
+        'Watermarked PDF demo report',
         'Read-only Bill of Materials',
       ],
       featuresAr: [
         'حسابات تصميم غير محدودة على الشاشة',
-        'معادلات Hazen-Williams وحرارة الخلايا IEC',
+        'معادلات Hazen-Williams وحرارة الخلايا',
         'حفظ حتى 3 مشاريع محلياً',
         'تصدير PDF تجريبي بعلامة مائية',
         'جدول كميات للقراءة فقط',
@@ -163,14 +163,14 @@ export function PricingModal({ lang }: PricingModalProps) {
       icon: Sparkles,
       accent: 'pro',
       featuresEn: [
-        'Clean unbranded A4 PDF certificates',
+        'Clean unbranded A4 PDF reports',
         'Editable BOM unit pricing & overrides',
         'Unlimited saved client projects',
         '5-Year diesel escalation ROI modeling',
         'Bilingual Arabic summary page export',
       ],
       featuresAr: [
-        'شهادات PDF A4 نظيفة بدون علامة مائية',
+        'تقارير PDF A4 نظيفة بدون علامة مائية',
         'تعديل حي لأسعار جدول الكميات والوحدات',
         'حفظ عدد غير محدود من المشاريع',
         'تحليل عائد 5 سنوات مع تضخم الديزل',
@@ -195,11 +195,11 @@ export function PricingModal({ lang }: PricingModalProps) {
         'White-label custom company logo upload',
         'Direct WhatsApp client proposal sharing',
         'Priority Engineering Support badge',
-        'Multi-site bankable proposal workflow',
+        'Multi-site preliminary estimate workflow',
       ],
       featuresAr: [
         'جميع مزايا باقة Engineer Pro',
-        'رفع شعار شركتك الخاص على الشهادة',
+        'رفع شعار شركتك الخاص على التقرير',
         'مشاركة العرض الهندسي مباشرة عبر واتساب',
         'شارة الدعم الهندسي ذي الأولوية',
         'سير عمل مخصص لمشاريع المقاولات المتعددة',
@@ -496,7 +496,7 @@ export function PricingModal({ lang }: PricingModalProps) {
                   <span>
                     {isRtl
                       ? `بوابة الترقية الحالية: ${primaryProviderLabel.ar} — تتحدث باقتك تلقائياً من جدول profiles في Supabase بعد تأكيد الدفع.`
-                      : `Active checkout route: ${primaryProviderLabel.en} — your plan syncs automatically from Supabase profiles once payment is verified.`}
+                      : `Active checkout route: ${primaryProviderLabel.en} — your plan syncs automatically from Supabase profiles once payment is confirmed.`}
                   </span>
                 </span>
                 {cycle === 'annual' && (

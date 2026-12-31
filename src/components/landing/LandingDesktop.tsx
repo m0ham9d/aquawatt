@@ -74,7 +74,7 @@ export function LandingDesktop({
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-[#111827]/78 backdrop-blur-md border border-[#E2E8F0] dark:border-white/12 shadow-xs mb-5 whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7] dark:bg-[#0EA5E9] shrink-0" />
               <span className="font-mono text-[11px] font-semibold tracking-[0.09em] uppercase text-[#334155] dark:text-slate-300">
-                Bankable Solar Pumping Engine
+                Preliminary Solar Pumping Estimator
               </span>
             </div>
 
@@ -89,7 +89,7 @@ export function LandingDesktop({
 
             <p className="mt-5 text-[16px] xl:text-[17px] leading-[1.58] text-[#1E293B] dark:text-slate-300/95 max-w-[520px] text-pretty">
               Industrial-grade PV array sizing, dynamic head hydraulics, live vector circuit
-              topology, and bankable PDF proposals built for agricultural EPCs and engineers.
+              topology, and preliminary design estimate PDFs built for agricultural EPCs and engineers.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
@@ -119,7 +119,7 @@ export function LandingDesktop({
               </div>
               <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/88 dark:bg-[#0F1622]/78 backdrop-blur-md border border-[#E2E8F0] dark:border-white/12 text-[11.5px] font-medium text-[#1E293B] dark:text-slate-200 whitespace-nowrap shadow-xs">
                 <BadgeCheck className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#0EA5E9] shrink-0" />
-                <span>Formula Accuracy: ±1.5% IEC</span>
+                <span>Preliminary design estimate</span>
               </div>
               <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/88 dark:bg-[#0F1622]/78 backdrop-blur-md border border-[#E2E8F0] dark:border-white/12 text-[11.5px] font-medium text-[#1E293B] dark:text-slate-200 whitespace-nowrap shadow-xs">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] dark:text-[#10B981] shrink-0" />

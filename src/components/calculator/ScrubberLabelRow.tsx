@@ -11,6 +11,7 @@ interface ScrubberLabelRowProps {
   valueToneClass: string;
   draft: string;
   focused: boolean;
+  rangeError: string | null;
   setFocused: (v: boolean) => void;
   onCommitDraft: () => void;
   onRawChange: (raw: string) => void;
@@ -32,6 +33,7 @@ export function ScrubberLabelRow({
   valueToneClass,
   draft,
   focused,
+  rangeError,
   setFocused,
   onCommitDraft,
   onRawChange,
@@ -41,6 +43,8 @@ export function ScrubberLabelRow({
   valueBadgeTone,
   valueTooltip,
 }: ScrubberLabelRowProps) {
+  const showDisplayButton = Boolean(valueDisplay) && !focused && !rangeError;
+
   return (
     <div className="flex items-center justify-between gap-1.5 min-w-0">
       <div className="flex items-center gap-1.5 min-w-0">
@@ -72,7 +76,7 @@ export function ScrubberLabelRow({
             <span>{valueBadge}</span>
           </span>
         )}
-        {valueDisplay && !focused ? (
+        {showDisplayButton ? (
           <button
             type="button"
             onClick={() => {
@@ -89,6 +93,8 @@ export function ScrubberLabelRow({
             <input
               id={id}
               aria-label={`${label} numeric input`}
+              aria-invalid={Boolean(rangeError)}
+              aria-describedby={rangeError ? `${id}-error` : undefined}
               type="number"
               min={min}
               max={max}
@@ -104,7 +110,7 @@ export function ScrubberLabelRow({
             <span className="whitespace-nowrap">{unit}</span>
           </div>
         )}
-        {valueDisplay && !focused && (
+        {showDisplayButton && (
           <input
             id={id}
             aria-label={`${label} numeric input`}

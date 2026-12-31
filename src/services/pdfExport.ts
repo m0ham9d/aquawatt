@@ -1,4 +1,4 @@
-import { formatEgp, REGION_PRESETS } from '../lib/calculations';
+import { computeDocumentRef, formatEgp, formatSignedEgp, REGION_PRESETS } from '../lib/calculations';
 import { getReportCopy } from '../lib/i18n/reportTranslations';
 import type { ReportLang, ReportSettings, SizingInputs, SizingResult } from '../types/solar';
 import { sanitizeForHtmlExport, sanitizeLogoDataUrl } from '../utils/security';
@@ -42,32 +42,6 @@ function buildMiniRoiSvg(result: SizingResult): string {
   </svg>`;
 }
 
-function buildQrBadgeSvg(seed: string): string {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const size = 9;
-  const cells: string[] = [];
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const inCorner =
-        (x < 3 && y < 3) || (x >= size - 3 && y < 3) || (x < 3 && y >= size - 3);
-      const isBorder =
-        (x === 0 || x === 2 || y === 0 || y === 2) ||
-        ((x === size - 1 || x === size - 3 || y === 0 || y === 2) && x >= size - 3) ||
-        ((x === 0 || x === 2 || y === size - 1 || y === size - 3) && y >= size - 3);
-      hash = Math.imul(hash ^ (x * 31 + y * 17), 16777619);
-      const on = inCorner ? isBorder || (x === 1 && y === 1) || (x === size - 2 && y === 1) || (x === 1 && y === size - 2) : (hash & 1) === 1;
-      if (on) {
-        cells.push(`<rect x="${x * 5 + 3}" y="${y * 5 + 3}" width="4.4" height="4.4" rx="0.6" fill="#0f172a" />`);
-      }
-    }
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 51 51" width="44" height="44" aria-label="QR">${cells.join('')}</svg>`;
-}
-
 /**
  * Generates a self-contained, XSS-safe, A4 print-styled HTML report with
  * Cairo (Arabic RTL) or Inter (English LTR) and strictly English numerals (0-9).
@@ -81,9 +55,9 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
   const alignEnd = isAr ? 'left' : 'right';
   const arrowChar = isAr ? '←' : '→';
 
-  const safeEngineer = sanitizeForHtmlExport(settings.engineerName, 80) || 'AquaWatt Engineer';
-  const safeClient = sanitizeForHtmlExport(settings.clientName || inputs.projectName, 80) || 'Solar Project';
-  const safeProject = sanitizeForHtmlExport(inputs.projectName, 80) || safeClient;
+  const safeProject = sanitizeForHtmlExport(inputs.projectName, 80) || 'Solar Project';
+  const safeEngineer = sanitizeForHtmlExport(settings.engineerName, 80) || safeProject;
+  const safeClient = sanitizeForHtmlExport(settings.clientName, 80) || safeProject;
   const safeLogoUrl = settings.logoDataUrl ? sanitizeLogoDataUrl(settings.logoDataUrl) : null;
 
   const region = REGION_PRESETS.find((r) => r.id === inputs.regionId);
@@ -97,22 +71,62 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
     month: 'short',
     year: 'numeric',
   });
-  const docRef = `AQ-CERT-2026-${String(result.panelCount).padStart(2, '0')}${result.pumpHp}`;
+  const docRef = computeDocumentRef(inputs, result);
   const breakEvenMonth = result.breakEvenPoint?.month ?? null;
 
   const brandBlock = safeLogoUrl
     ? `<img src="${safeLogoUrl}" alt="${safeEngineer}" class="logo-img" />`
     : `<div class="brand-name"><span class="brand-dot"></span>AquaWatt</div>`;
 
-  const qrBlock = settings.showQrSeal
-    ? `<div class="qr-card">${buildQrBadgeSvg(docRef)}<div class="qr-label">${copy.verifiedSeal}</div></div>`
-    : '';
+  const valLevel = result.validation.level;
+  const valStatusLabel =
+    valLevel === 'critical'
+      ? copy.validationStatusCritical
+      : valLevel === 'warning'
+      ? copy.validationStatusWarning
+      : copy.validationStatusOptimal;
+  const valTitle = sanitizeForHtmlExport(
+    isAr ? result.validation.titleAr : result.validation.titleEn,
+    160
+  );
+  const valWarnings = isAr ? result.validation.warningsAr : result.validation.warningsEn;
+  const valDetail = sanitizeForHtmlExport(
+    isAr ? result.validation.detailAr : result.validation.detailEn,
+    300
+  );
+  const valBody =
+    valWarnings.length > 0
+      ? `<ul class="val-list">${valWarnings
+          .map((w) => `<li>${sanitizeForHtmlExport(w, 300)}</li>`)
+          .join('')}</ul>`
+      : `<p class="val-detail">${valDetail}</p>`;
+  const blockersList = isAr ? result.blockersAr : result.blockersEn;
+  const blockersBox =
+    !result.feasible && blockersList.length > 0
+      ? `<section class="val-box val-critical avoid-break" data-testid="pdf-blockers-box">
+    <div class="val-head">
+      <strong>${copy.blockersBoxTitle}</strong>
+      <span class="val-pill">${copy.infeasibleBadge}</span>
+    </div>
+    <ul class="val-list">${blockersList
+      .map((b) => `<li>${sanitizeForHtmlExport(b, 300)}</li>`)
+      .join('')}</ul>
+  </section>`
+      : '';
+  const validationBox = `${blockersBox}<section class="val-box val-${valLevel} avoid-break" data-testid="pdf-validation-box">
+    <div class="val-head">
+      <strong>${copy.validationBoxTitle}</strong>
+      <span class="val-pill">${copy.validationLevelPrefix}: ${valStatusLabel} (<span class="ltr mono">${valLevel}</span>)</span>
+    </div>
+    <div class="val-title">${valTitle}</div>
+    ${valBody}
+  </section>`;
 
   const topologySection = settings.showTopology
     ? `<section class="card avoid-break">
         <div class="section-head">
           <h3>${copy.topologyTitle}</h3>
-          <span class="ltr mono accent">${result.stringsCount}S×${result.panelsPerString}P · Vmp ${result.stringVmpHot.toFixed(0)}V</span>
+          <span class="ltr mono accent">${result.panelsPerString}S x ${result.stringsCount}P · Vmp ${result.stringVmpHot.toFixed(0)}V</span>
         </div>
         <div class="topo-row">
           <div class="topo-node"><strong>${copy.topologyPv}</strong><span class="ltr mono">${result.arrayKw.toFixed(2)} kWp</span></div>
@@ -133,9 +147,9 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
           <span class="ltr mono small">T_amb ${result.ambientTempC}°C · T_cell ${result.cellTempC.toFixed(1)}°C · R_Cu ${result.copperResistivityAtTemp.toFixed(4)} Ω·mm²/m</span>
         </div>
         <div class="grid-3">
-          <div><div class="micro">${copy.tdhLabel}</div><div class="ltr mono formula">${sanitizeForHtmlExport(result.tdhFormula, 120)}</div></div>
+          <div><div class="micro">${copy.tdhLabel}</div><div class="ltr mono formula">${sanitizeForHtmlExport(result.tdhFormula, 120)}</div>${!inputs.useHazenWilliams ? `<div class="small">${copy.frictionRoughEstimateNote}</div>` : ''}</div>
           <div><div class="micro">${copy.hydEnergyLabel}</div><div class="ltr mono formula">(${inputs.dailyFlowM3}×${result.tdhM.toFixed(2)})÷(367×${(inputs.pumpEfficiencyPct / 100).toFixed(2)}) = <strong>${result.hydraulicEnergyKwh.toFixed(2)}</strong></div></div>
-          <div><div class="micro">${copy.pvReqLabel}</div><div class="ltr mono formula">${result.totalDailyEnergyKwh.toFixed(1)}÷(${inputs.psh}×${inputs.deratingFactor.toFixed(2)}) = <strong>${result.requiredPvKw.toFixed(2)}</strong></div></div>
+          <div><div class="micro">${copy.pvReqLabel}</div><div class="ltr mono formula">${sanitizeForHtmlExport(result.pvFormula, 160)}</div><div class="ltr mono small">η_motor = ${result.motorEff.toFixed(2)}, η_VFD = ${result.vfdEff.toFixed(2)} (UNVERIFIED)</div></div>
         </div>
       </section>`
     : '';
@@ -144,18 +158,35 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
     .map((m) => result.roiSeries.find((p) => p.month === m))
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
+  const paybackBadgeText = !result.financeApplicable
+    ? copy.financeNotApplicable
+    : result.paybackStatus === 'immediate'
+    ? copy.paybackImmediate
+    : breakEvenMonth !== null
+    ? `${copy.monthPrefix} ${breakEvenMonth}`
+    : copy.paybackNoFiveYear;
+  const irrText = !result.financeApplicable
+    ? copy.financeNotApplicable
+    : result.irrPct === null
+    ? result.paybackStatus === 'immediate'
+      ? copy.paybackImmediate
+      : copy.financeNotApplicable
+    : `${result.irrPct.toFixed(1)}%`;
+
   const roiSection = settings.showRoiChart
     ? `<section class="card avoid-break">
         <div class="section-head">
           <h3>${copy.roiTitle}</h3>
-          <span class="pill-emerald ltr mono">${breakEvenMonth !== null ? `${copy.monthPrefix} ${breakEvenMonth}` : copy.verifiedBadge}</span>
+          <span class="pill-emerald ${isAr ? '' : 'ltr mono'}">${paybackBadgeText}</span>
         </div>
         <div class="roi-flex">
           <div class="roi-stats">
-            <div><span class="micro">${copy.roiNetSavings}</span><strong class="emerald ltr mono">+${formatEgp(result.fiveYearNetSavingsEgp)} ${copy.currency}</strong></div>
-            <div><span class="micro">${copy.roiAnnualSavings}</span><strong class="ltr mono">${formatEgp(result.annualSolarSavingsEgp)} ${copy.currency}</strong></div>
+            <div><span class="micro">${copy.roiNetSavings}</span><strong class="${!result.financeApplicable ? '' : result.fiveYearNetSavingsEgp >= 0 ? 'emerald' : 'orange'} ltr mono">${result.financeApplicable ? `${formatSignedEgp(result.fiveYearNetSavingsEgp)} ${copy.currency}` : copy.financeNotApplicable}</strong></div>
+            <div><span class="micro">${copy.roiAnnualSavings}</span><strong class="ltr mono">${result.financeApplicable ? `${formatSignedEgp(result.annualSolarSavingsEgp)} ${copy.currency}` : copy.financeNotApplicable}</strong></div>
+            <div><span class="micro">${copy.roiIrrLabel}</span><strong class="cyan ltr mono">${irrText}</strong></div>
             <div><span class="micro">${copy.roiDieselLiters}</span><strong class="ltr mono">${formatEgp(result.annualDieselLiters)} L</strong></div>
             <div><span class="micro">${copy.roiCo2Saved}</span><strong class="ltr mono">${formatEgp(result.annualCo2Kg)} kg</strong></div>
+            <div><span class="micro">${copy.roiAnnualDiesel}</span><strong class="ltr mono">${result.financeApplicable ? `${formatEgp(result.annualDieselCostEgp)} ${copy.currency}` : copy.financeNotApplicable}</strong></div>
           </div>
           <div class="roi-chart">${buildMiniRoiSvg(result)}</div>
         </div>
@@ -173,14 +204,15 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
               .map(
                 (p) => `<tr>
                   <td><span class="ltr mono">Yr ${Math.round(p.month / 12)} (M${p.month})</span></td>
-                  <td class="num ltr mono">${formatEgp(p.solarCumulative)} ${copy.currency}</td>
-                  <td class="num ltr mono">${formatEgp(p.dieselCumulative)} ${copy.currency}</td>
-                  <td class="num ltr mono ${p.savingsCumulative >= 0 ? 'emerald' : 'orange'}">${p.savingsCumulative >= 0 ? '+' : ''}${formatEgp(p.savingsCumulative)} ${copy.currency}</td>
+                  <td class="num"><span class="ltr mono">${formatEgp(p.solarCumulative)} ${copy.currency}</span></td>
+                  <td class="num"><span class="ltr mono">${formatEgp(p.dieselCumulative)} ${copy.currency}</span></td>
+                  <td class="num ${p.savingsCumulative >= 0 ? 'emerald' : 'orange'}"><span class="ltr mono">${formatSignedEgp(p.savingsCumulative)} ${copy.currency}</span></td>
                 </tr>`
               )
               .join('')}
           </tbody>
         </table>
+        <p class="small" style="margin:6px 0 0;">${copy.roiAssumptionsNote} (<span class="ltr mono">${formatEgp(result.dieselGensetCapexEgp)} ${copy.currency}</span>)</p>
       </section>`
     : '';
 
@@ -190,12 +222,12 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
       const spec = sanitizeForHtmlExport(isAr ? item.specAr : item.specEn, 160);
       const unit = sanitizeForHtmlExport(isAr ? item.unitAr : item.unitEn, 24);
       const rightCell = settings.showCost
-        ? `<td class="num ltr mono">${formatEgp(item.unitPriceEgp)}</td><td class="num ltr mono bold">${formatEgp(item.totalPriceEgp)} ${copy.currency}</td>`
-        : `<td class="num ltr mono bold">${item.qty} ${unit}</td>`;
+        ? `<td class="num"><span class="ltr mono">${formatEgp(item.unitPriceEgp)}</span></td><td class="num bold"><span class="ltr mono">${formatEgp(item.totalPriceEgp)} ${copy.currency}</span></td>`
+        : '';
       return `<tr>
         <td><strong>${name}</strong></td>
         <td class="spec">${spec}</td>
-        <td class="num ltr mono">${item.qty} ${unit}</td>
+        <td class="num"><span class="ltr mono">${item.qty} ${unit}</span></td>
         ${rightCell}
       </tr>`;
     })
@@ -230,9 +262,17 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
     h1 { font-size: 18px; margin: 6px 0 2px; font-weight: 800; line-height: 1.3; }
     .sub { font-size: 10.5px; color: #475569; margin: 0; }
     .meta-col { text-align: ${alignEnd}; font-size: 9.5px; color: #475569; min-width: 140px; }
-    .qr-card { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; border: 1px solid #bae6fd; border-radius: 8px; padding: 5px; background: #ffffff; margin-bottom: 4px; }
-    .qr-label { font-size: ${isAr ? '7.5px' : '7px'}; font-weight: 800; color: #0369a1; letter-spacing: ${isAr ? '0' : '0.05em'}; }
     .doc-ref { font-weight: 700; color: #0284c7; font-size: 10px; }
+    .val-box { border-radius: 8px; padding: 9px 11px; margin-bottom: 10px; border: 1.5px solid #cbd5e1; }
+    .val-box.val-optimal { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .val-box.val-warning { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .val-box.val-critical { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .val-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; font-size: 10.5px; }
+    .val-pill { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.75); border: 1px solid currentColor; }
+    .val-title { font-size: 10px; font-weight: 700; margin-bottom: 2px; }
+    .val-detail { font-size: 9.5px; margin: 2px 0 0; }
+    .val-list { margin: 4px 0 0; padding-inline-start: 18px; font-size: 9.5px; }
+    .val-list li { margin-bottom: 2px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
     .kpi { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 8px; padding: 8px 10px; }
     .kpi.dark { background: #0b1120; color: #ffffff; border-color: #0b1120; }
@@ -282,11 +322,12 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
       <p class="sub">${copy.projectLabel}: <strong>${safeProject}</strong> · <span class="ltr">${safeRegionLabel}</span></p>
     </div>
     <div class="meta-col">
-      ${qrBlock}
       <div class="doc-ref ltr mono">${docRef}</div>
       <div class="ltr">${dateStr}</div>
     </div>
   </header>
+
+  ${validationBox}
 
   <section class="kpi-grid avoid-break">
     <div class="kpi">
@@ -306,8 +347,16 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
     </div>
     <div class="kpi dark">
       <div class="kpi-label">${copy.paybackLabel}</div>
-      <div class="kpi-val orange"><span class="ltr mono">${result.paybackYears.toFixed(1)}</span> ${copy.yearsUnit}</div>
-      <div class="kpi-sub" style="color:#34d399;font-weight:700;">${breakEvenMonth !== null ? `${copy.monthPrefix} ${breakEvenMonth}` : copy.verifiedBadge}</div>
+      <div class="kpi-val orange">${
+        !result.financeApplicable
+          ? copy.financeNotApplicable
+          : result.paybackStatus === 'immediate'
+          ? copy.paybackImmediate
+          : result.paybackYears === null
+          ? `<span style="font-size:10px;">${copy.paybackNoFiveYear}</span>`
+          : `<span class="ltr mono">${result.paybackYears.toFixed(1)}</span> ${copy.yearsUnit}`
+      }</div>
+      <div class="kpi-sub" style="color:#34d399;font-weight:700;">${paybackBadgeText}</div>
     </div>
   </section>
 
@@ -321,28 +370,39 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
   <section class="card avoid-break">
     <div class="section-head">
       <h3>${copy.cableSectionTitle}</h3>
-      <span class="pill-emerald ${isAr ? '' : 'ltr mono'}">${result.voltageDropWarning ? copy.cableStatusWarn : copy.cableStatusOk}</span>
+      <span class="pill-emerald ${isAr ? '' : 'ltr mono'}">${result.voltageDropWarning || result.acVoltageDropWarning ? copy.cableStatusWarn : `${copy.cableStatusOk} · ${copy.cableStatusAcOk}`}</span>
     </div>
     <table class="data-table compact">
       <thead>
         <tr>
+          <th>${copy.cableTypeCol}</th>
           <th>${copy.cableCrossSection}</th>
-          <th>${copy.cableHomerun}</th>
-          <th>${copy.cableSubmersible}</th>
-          <th>${copy.cableTotal}</th>
+          <th>${copy.cableLengthCol}</th>
+          <th class="num">${copy.cableCurrentCol}</th>
+          <th class="num">${copy.cableAmpacityCol}</th>
           <th class="num">${copy.cableVoltageDrop}</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><span class="ltr mono bold">${result.cableAreaMm2} mm²</span></td>
+          <td><strong>${copy.cableDcLabel}</strong></td>
+          <td><span class="ltr mono bold">${result.cableAreaMm2 > 0 ? `${result.cableAreaMm2} mm²` : '—'}</span></td>
           <td><span class="ltr mono">${result.dcHomerunMeters} m</span></td>
-          <td><span class="ltr mono">${result.submersibleCableMeters} m</span></td>
-          <td><span class="ltr mono bold">${result.totalCableMeters} m</span></td>
-          <td class="num ltr mono ${result.voltageDropWarning ? 'orange' : 'emerald'} bold">${result.voltageDropPct.toFixed(2)}%</td>
+          <td class="num"><span class="ltr mono">${result.dcCableRequiredAmpacityA.toFixed(1)} A</span></td>
+          <td class="num"><span class="ltr mono">${result.dcCableAmpacityA > 0 ? `${result.dcCableAmpacityA} A` : '—'}</span></td>
+          <td class="num ${result.voltageDropWarning ? 'orange' : 'emerald'} bold"><span class="ltr mono">${result.voltageDropPct.toFixed(2)}%</span></td>
+        </tr>
+        <tr>
+          <td><strong>${copy.cableAcLabel}</strong></td>
+          <td><span class="ltr mono bold">${result.acCableAreaMm2 > 0 ? `${result.acCableAreaMm2} mm²` : '—'}</span></td>
+          <td><span class="ltr mono">${result.acCableMeters} m</span></td>
+          <td class="num"><span class="ltr mono">~${result.acMotorCurrentEstA.toFixed(1)} A (est.)</span></td>
+          <td class="num"><span class="ltr mono">${result.acCableAmpacityA > 0 ? `${result.acCableAmpacityA} A` : '—'}</span></td>
+          <td class="num ${result.acVoltageDropWarning ? 'orange' : 'emerald'} bold"><span class="ltr mono">${result.acVoltageDropPct.toFixed(2)}%</span></td>
         </tr>
       </tbody>
     </table>
+    <p class="small" style="margin:6px 0 0;">${copy.cableMotorCurrentNote}</p>
   </section>
 
   ${formulasSection}
@@ -374,7 +434,7 @@ export function buildPrintableReportHtml(options: PdfExportOptions): string {
     <div style="max-width:70%;"><strong>${copy.notesTitle}:</strong> ${copy.footerDisclaimer}</div>
     <div style="text-align:${alignEnd};">
       <strong>${safeEngineer}</strong>
-      <div>${copy.verifyLabel}: <span class="ltr mono">${docRef}</span></div>
+      <div>${copy.refLabel}: <span class="ltr mono">${docRef}</span></div>
     </div>
   </footer>
 </body>
@@ -406,6 +466,10 @@ async function waitForFontsAndImages(doc: Document): Promise<void> {
 export async function exportBilingualPdf(options: PdfExportOptions): Promise<void> {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     throw new Error('PDF export is only available in the browser.');
+  }
+  const lang: ReportLang = options.lang ?? options.settings.reportLang ?? 'en';
+  if (!options.result.feasible || options.result.validation.level === 'critical') {
+    throw new Error(getReportCopy(lang).exportBlockedCritical);
   }
 
   const html = buildPrintableReportHtml(options);

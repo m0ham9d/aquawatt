@@ -32,13 +32,14 @@ export function TopologySummaryStrip({
 
       <div className="surface-card rounded-2xl p-5 dark:bg-slate-900/80 dark:backdrop-blur-xl dark:border-slate-800/80 dark:shadow-[0_8px_32px_rgba(0,0,0,0.37)]">
         <div className="font-mono text-[10px] uppercase tracking-widest text-[#64748B] dark:text-slate-400">
-          DC Cable Loss
+          DC / AC Cable Loss
         </div>
-        <div className={`mt-2 font-mono text-xl font-bold tabular-nums ${vdOk ? 'text-[#10B981]' : 'text-[#F97316]'}`}>
-          <AnimatedNumber value={result.voltageDropPct} decimals={2} suffix="%" />
+        <div className={`mt-2 font-mono text-xl font-bold tabular-nums ${vdOk && !result.acVoltageDropWarning ? 'text-[#10B981]' : 'text-[#F97316]'}`}>
+          <AnimatedNumber value={result.voltageDropPct} decimals={2} suffix="%" /> /{' '}
+          <AnimatedNumber value={result.acVoltageDropPct} decimals={2} suffix="%" />
         </div>
         <div className="mt-1 text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
-          {result.cableAreaMm2} mm² · {result.totalCableMeters}m total cable BOM
+          DC {result.cableAreaMm2 > 0 ? `${result.cableAreaMm2}mm²` : '—'} ({result.dcHomerunMeters}m) · AC {result.acCableAreaMm2 > 0 ? `${result.acCableAreaMm2}mm²` : '—'} ({result.acCableMeters}m)
         </div>
       </div>
 
@@ -64,7 +65,7 @@ export function TopologySummaryStrip({
             <span>1000V DC SPD + MCB</span>
           </div>
           <div className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
-            IEC 60364-7-712 compliant
+            Verify ratings with datasheet
           </div>
         </div>
         <button

@@ -1,11 +1,14 @@
 import type { ReportSettings, SavedProject, SizingInputs, ThemeMode } from '../types/solar';
 import {
-  validateBomOverrides,
   validateReportSettings,
   validateSavedProjects,
   validateSizingInputs,
   validateThemeMode,
 } from '../lib/validation/sizingSchema';
+import {
+  migrateSavedProjects,
+  stripLegacyBomOverrides,
+} from '../lib/validation/bomOverrideState';
 
 const PROJECTS_KEY = 'aquawatt_saved_projects_v1';
 const REPORT_KEY = 'aquawatt_report_settings_v1';
@@ -14,15 +17,14 @@ const BOM_OVERRIDES_KEY = 'aquawatt_bom_overrides_v1';
 const THEME_KEY = 'aquawatt_theme_v1';
 
 export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
-  engineerName: 'Nile AgTech Engineering',
-  clientName: 'Toshka Farm — Well #2',
+  engineerName: '',
+  clientName: '',
   logoDataUrl: null,
   reportLang: 'en',
   showTopology: true,
   showCost: true,
   showRoiChart: true,
   showFormulas: true,
-  showQrSeal: true,
   minimalTemplate: false,
 };
 
@@ -31,7 +33,11 @@ export function loadSavedProjects(): SavedProject[] {
     const raw = window.localStorage.getItem(PROJECTS_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return validateSavedProjects(parsed);
+    const { projects, migrated } = migrateSavedProjects(parsed);
+    if (migrated) {
+      saveProjectsList(projects);
+    }
+    return projects;
   } catch {
     return [];
   }
@@ -91,7 +97,11 @@ export function loadBomOverrides(): Record<string, number> {
     const raw = window.localStorage.getItem(BOM_OVERRIDES_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    return validateBomOverrides(parsed);
+    const { clean, removedLegacyKeys } = stripLegacyBomOverrides(parsed);
+    if (removedLegacyKeys.length > 0) {
+      saveBomOverrides(clean);
+    }
+    return clean;
   } catch {
     return {};
   }
@@ -99,7 +109,7 @@ export function loadBomOverrides(): Record<string, number> {
 
 export function saveBomOverrides(overrides: Record<string, number>): void {
   try {
-    const clean = validateBomOverrides(overrides);
+    const { clean } = stripLegacyBomOverrides(overrides);
     window.localStorage.setItem(BOM_OVERRIDES_KEY, JSON.stringify(clean));
   } catch {
     // ignore quota errors

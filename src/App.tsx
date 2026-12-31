@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { Info, X } from 'lucide-react';
 import { calculateSolarPumping, DEFAULT_INPUTS } from './lib/calculations';
-import { sanitizeBomOverride, validateSizingInputs } from './lib/validation';
+import {
+  computeBomItemSignatures,
+  reconcileBomOverrides,
+  sanitizeBomOverride,
+  validateSizingInputs,
+} from './lib/validation';
 import type {
   ReportSettings,
   SavedProject,
@@ -60,6 +66,13 @@ export default function App() {
   const [bomOverrides, setBomOverrides] = useState<Record<string, number>>(() =>
     loadBomOverrides()
   );
+  const [bomItemSignatures, setBomItemSignatures] = useState<Record<string, string>>(() => {
+    const storedInputs = loadCurrentInputs();
+    const initialInputs = storedInputs ? validateSizingInputs(storedInputs).data : DEFAULT_INPUTS;
+    const initialOverrides = loadBomOverrides();
+    return computeBomItemSignatures(calculateSolarPumping(initialInputs, initialOverrides));
+  });
+  const [bomOverrideNotice, setBomOverrideNotice] = useState<string | null>(null);
   const [savedProjects, setSavedProjects] = useState<SavedProject[]>(() => loadSavedProjects());
   const [reportSettings, setReportSettings] = useState<ReportSettings>(() => loadReportSettings());
   const [projectsOpen, setProjectsOpen] = useState(false);
@@ -93,39 +106,78 @@ export default function App() {
     saveReportSettings(reportSettings);
   }, [reportSettings]);
 
-  const handleChangeInputs = useCallback((nextInputs: SizingInputs) => {
-    const outcome = validateSizingInputs(nextInputs);
-    setInputs(outcome.data);
-    setValidationIssues(outcome.valid ? [] : outcome.issues);
-  }, []);
+  const handleChangeInputs = useCallback(
+    (nextInputs: SizingInputs) => {
+      const outcome = validateSizingInputs(nextInputs);
+      const nextResult = calculateSolarPumping(outcome.data, bomOverrides);
+      const rec = reconcileBomOverrides(bomOverrides, bomItemSignatures, nextResult);
+      setInputs(outcome.data);
+      setValidationIssues(outcome.valid ? [] : outcome.issues);
+      setBomItemSignatures(rec.nextSignatures);
+      if (
+        rec.clearedIds.length > 0 ||
+        rec.removedLegacyKeys.length > 0 ||
+        Object.keys(rec.nextOverrides).length !== Object.keys(bomOverrides).length
+      ) {
+        setBomOverrides(rec.nextOverrides);
+      }
+      if (rec.clearedItemsEn.length > 0) {
+        setBomOverrideNotice(
+          `Custom price override cleared because model or size changed: ${rec.clearedItemsEn.join(', ')}. / تم مسح السعر المخصص لتغير الطراز أو المقاس: ${rec.clearedItemsAr.join('، ')}.`
+        );
+      }
+    },
+    [bomItemSignatures, bomOverrides]
+  );
 
   const handleSaveProject = useCallback(
     (name: string) => {
       const cleanName =
         sanitizeInputText(name, 80) ||
         sanitizeInputText(inputs.projectName, 80) ||
-        'AquaWatt Project';
+        DEFAULT_INPUTS.projectName;
       const outcome = validateSizingInputs({ ...inputs, projectName: cleanName });
+      const nextResult = calculateSolarPumping(outcome.data, bomOverrides);
+      const rec = reconcileBomOverrides(bomOverrides, bomItemSignatures, nextResult);
       const entry: SavedProject = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name: cleanName,
         updatedAt: new Date().toISOString(),
         inputs: outcome.data,
+        bomOverrides: rec.nextOverrides,
+        bomItemSignatures: rec.nextSignatures,
       };
       const next = [entry, ...savedProjects.filter((p) => p.name !== cleanName)].slice(0, 50);
       setSavedProjects(next);
       saveProjectsList(next);
       setInputs(outcome.data);
+      setBomOverrides(rec.nextOverrides);
+      setBomItemSignatures(rec.nextSignatures);
       setValidationIssues(outcome.valid ? [] : outcome.issues);
     },
-    [inputs, savedProjects]
+    [bomItemSignatures, bomOverrides, inputs, savedProjects]
   );
 
   const handleLoadProject = useCallback((project: SavedProject) => {
     const outcome = validateSizingInputs({ ...DEFAULT_INPUTS, ...project.inputs });
+    const storedOverrides = project.bomOverrides ?? {};
+    const nextResult = calculateSolarPumping(outcome.data, storedOverrides);
+    const rec = reconcileBomOverrides(
+      storedOverrides,
+      project.bomItemSignatures,
+      nextResult
+    );
     setInputs(outcome.data);
     setValidationIssues(outcome.valid ? [] : outcome.issues);
-    setBomOverrides({});
+    setBomOverrides(rec.nextOverrides);
+    setBomItemSignatures(rec.nextSignatures);
+    if (rec.clearedItemsEn.length > 0) {
+      setBomOverrideNotice(
+        `Saved price override cleared because model or size changed: ${rec.clearedItemsEn.join(', ')}. / تم مسح السعر المخصص المحفوظ لتغير الطراز أو المقاس: ${rec.clearedItemsAr.join('، ')}.`
+      );
+    } else {
+      setBomOverrideNotice(null);
+    }
     setActiveScreen('calculator');
   }, []);
 
@@ -138,14 +190,20 @@ export default function App() {
     [savedProjects]
   );
 
-  const handleChangeBomOverride = useCallback((itemId: string, unitPriceEgp: number) => {
-    const safePrice = sanitizeBomOverride(unitPriceEgp);
-    if (safePrice === null) return;
-    setBomOverrides((prev) => ({ ...prev, [itemId]: safePrice }));
-  }, []);
+  const handleChangeBomOverride = useCallback(
+    (itemId: string, unitPriceEgp: number) => {
+      const safePrice = sanitizeBomOverride(unitPriceEgp);
+      if (safePrice === null) return;
+      const currentSigs = computeBomItemSignatures(result);
+      setBomOverrides((prev) => ({ ...prev, [itemId]: safePrice }));
+      setBomItemSignatures(currentSigs);
+    },
+    [result]
+  );
 
   const handleResetBomOverrides = useCallback(() => {
     setBomOverrides({});
+    setBomOverrideNotice(null);
   }, []);
 
   const handleNavigate = useCallback((screen: ScreenId) => {
@@ -171,12 +229,41 @@ export default function App() {
             onOpenProjects={() => setProjectsOpen(true)}
             onOpenDossier={() => setDossierOpen(true)}
             isLanding={activeScreen === 'home'}
+            exportDisabled={!result.feasible || result.validation.level === 'critical'}
+            exportBlockedReason={
+              !result.feasible
+                ? 'PDF export is blocked because the current design is infeasible.'
+                : 'PDF export is disabled while critical validation warnings exist.'
+            }
           />
 
           <ValidationAlertBanner
             issues={validationIssues}
             onDismiss={() => setValidationIssues([])}
           />
+
+          {bomOverrideNotice && (
+            <div
+              role="status"
+              data-testid="bom-override-notice"
+              className="no-print max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-3"
+            >
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-sky-400/40 bg-sky-50 dark:bg-sky-950/30 px-4 py-2.5 text-xs text-sky-900 dark:text-sky-100">
+                <div className="flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
+                  <p className="leading-snug">{bomOverrideNotice}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBomOverrideNotice(null)}
+                  aria-label="Dismiss price override notice"
+                  className="p-1 rounded-lg hover:bg-sky-200/50 dark:hover:bg-sky-900/40 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
 
           <main className="flex-1">
             <ErrorBoundary>

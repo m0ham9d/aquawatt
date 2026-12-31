@@ -32,7 +32,7 @@ export function LiveSchematic({ lang, result, compact = false }: LiveSchematicPr
       id: 'pv',
       title: isAr ? 'مصفوفة PV' : 'PV Array',
       metric: `${result.panelCount}× ${result.panelSpec.watt}W`,
-      sub: `${result.arrayKw.toFixed(2)} kWp · ${result.stringsCount}S×${result.panelsPerString}P`,
+      sub: `${result.arrayKw.toFixed(2)} kWp · ${result.panelsPerString}S x ${result.stringsCount}P`,
       accent: 'amber',
       Icon: Sun,
       tooltip: [
@@ -67,7 +67,8 @@ export function LiveSchematic({ lang, result, compact = false }: LiveSchematicPr
         { label: isAr ? 'القدرة الكهربائية' : 'Motor Rating', value: `${result.pumpKw} kW / ${result.pumpHp} HP` },
         { label: isAr ? 'القدرة الميكانيكية' : 'Shaft Power', value: `${result.shaftKw.toFixed(2)} kW` },
         { label: isAr ? 'ساعات الذروة' : 'Peak Run', value: `${result.peakPumpHours.toFixed(1)} h/day` },
-        { label: isAr ? 'التدفق التصميمي' : 'Design Flow', value: `${result.designFlowM3Hr.toFixed(1)} m³/h` },
+        { label: isAr ? 'كابل AC (تقدير)' : 'AC Cable (est.)', value: `${result.acCableAreaMm2 > 0 ? `${result.acCableAreaMm2} mm²` : '—'} · ${result.acCableMeters} m` },
+        { label: isAr ? 'تيار المحرك (تقدير)' : 'Motor I (est.)', value: `${result.acMotorCurrentEstA.toFixed(1)} A` },
       ],
     },
     {
@@ -132,7 +133,7 @@ export function LiveSchematic({ lang, result, compact = false }: LiveSchematicPr
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
           </span>
           <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-widest text-[#334155] dark:text-slate-300 font-semibold">
-            {compact ? 'Live Topology' : 'Live Schematic Topology · IEC 60364'}
+            {compact ? 'Live Topology' : 'Live Schematic Topology · Preliminary'}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
@@ -272,7 +273,7 @@ export function LiveSchematic({ lang, result, compact = false }: LiveSchematicPr
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 h-0.5 bg-[#0284C7] dark:bg-[#06B6D4] rounded-full" />
-            <span>VFD Drive ({result.cableAreaMm2}mm²)</span>
+            <span>AC Drive ({result.acCableAreaMm2 > 0 ? `${result.acCableAreaMm2}mm²` : '—'})</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 h-0.5 bg-teal-600 dark:bg-[#14B8A6] rounded-full" />

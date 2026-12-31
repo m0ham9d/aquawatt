@@ -103,7 +103,14 @@ export function LandingTelemetryCard({
             </span>
           </div>
           <span className="text-[#334155] dark:text-slate-300 font-semibold tabular-nums whitespace-nowrap">
-            ROI: {result.paybackYears.toFixed(1)} Yrs
+            ROI:{' '}
+            {!result.financeApplicable
+              ? 'N/A'
+              : result.paybackStatus === 'immediate'
+              ? 'Immediate'
+              : result.paybackYears === null
+              ? 'No 5Y PB'
+              : `${result.paybackYears.toFixed(1)} Yrs`}
           </span>
         </div>
       </div>

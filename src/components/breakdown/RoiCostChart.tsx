@@ -9,7 +9,7 @@ import {
   ReferenceLine,
   ReferenceDot,
 } from 'recharts';
-import { formatEgp } from '../../lib/calculations';
+import { formatEgp, formatSignedEgp } from '../../lib/calculations';
 import type { SizingResult } from '../../types/solar';
 import { BreakEvenRadarDot, RoiGlassTooltip } from './RoiChartTooltip';
 
@@ -45,12 +45,24 @@ export function RoiCostChart({
             <span className="sm:hidden">5-Year Cost: Solar vs. Diesel</span>
           </h1>
         </div>
-        {breakEvenMonth !== null && (
+        {!result.financeApplicable ? (
+          <span className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[9px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+            Not applicable
+          </span>
+        ) : result.paybackStatus === 'immediate' ? (
+          <span className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#ECFDF5] dark:bg-[#052E23]/80 border border-[#A7F3D0] dark:border-[#10B981]/30 font-mono text-[9px] sm:text-[11px] font-semibold text-[#047857] dark:text-[#34D399] whitespace-nowrap shrink-0">
+            Immediate payback
+          </span>
+        ) : result.paybackStatus === 'no_payback' ? (
+          <span className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-500/40 font-mono text-[9px] sm:text-[11px] font-semibold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
+            No payback within 5 years
+          </span>
+        ) : breakEvenMonth !== null ? (
           <span className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#ECFDF5] dark:bg-[#052E23]/80 border border-[#A7F3D0] dark:border-[#10B981]/30 font-mono text-[9px] sm:text-[11px] font-semibold text-[#047857] dark:text-[#34D399] tabular-nums whitespace-nowrap shrink-0">
             <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-[#047857] dark:bg-[#34D399]" />
             <span>Break-even: Month {breakEvenMonth}</span>
           </span>
-        )}
+        ) : null}
       </div>
 
       <div className="h-[210px] min-h-[210px] sm:h-[255px] sm:min-h-[255px] w-full mt-4 lg:flex-1">
@@ -116,13 +128,25 @@ export function RoiCostChart({
             <span className="sm:hidden">Diesel</span>
           </span>
         </div>
-        <span className="font-mono text-[11px] sm:text-xs font-semibold text-[#047857] dark:text-[#34D399] tabular-nums whitespace-nowrap">
+        <span
+          className={`font-mono text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap ${
+            !result.financeApplicable
+              ? 'text-[#64748B] dark:text-slate-400'
+              : result.fiveYearNetSavingsEgp >= 0
+              ? 'text-[#047857] dark:text-[#34D399]'
+              : 'text-[#C2410C] dark:text-[#FFA233]'
+          }`}
+        >
           <span className="hidden sm:inline">5-Yr Net Gain: </span>
-          <span className="sm:hidden">Net gain </span>
-          {result.fiveYearNetSavingsEgp >= 0 ? '+' : ''}
-          {formatEgp(result.fiveYearNetSavingsEgp)} EGP
+          <span className="sm:hidden">Net </span>
+          {result.financeApplicable
+            ? `${formatSignedEgp(result.fiveYearNetSavingsEgp)} EGP`
+            : 'Not applicable'}
         </span>
       </div>
+      <p className="mt-2 font-mono text-[10px] leading-snug text-[#64748B] dark:text-slate-400">
+        Baseline: new diesel genset ({formatEgp(result.dieselGensetCapexEgp)} EGP CAPEX) + 0.28 L/kWh fuel + 12% service · 8%/yr diesel escalation · 1.5%/yr solar O&amp;M · UNVERIFIED cost assumptions. Payback/net = 5 yrs; IRR = 10 yrs from the same cash flows.
+      </p>
     </section>
   );
 }

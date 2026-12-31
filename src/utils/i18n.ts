@@ -27,7 +27,7 @@ export const TRANSLATIONS = {
     },
     kpis: [
       { value: '3 min', label: 'Avg. Sizing Time' },
-      { value: '±1.5%', label: 'Formula Accuracy' },
+      { value: 'Est.', label: 'Preliminary design estimate' },
       { value: '100%', label: 'Vendor-Neutral' },
       { value: 'PDF', label: 'Instant Client Report' },
     ],
@@ -42,7 +42,7 @@ export const TRANSLATIONS = {
       },
       {
         title: 'Instant PDF Proposal',
-        desc: 'Export a clean, vendor-neutral engineering datasheet with verified hydraulic duty points and a complete bill of materials.',
+        desc: 'Export a clean, vendor-neutral preliminary design estimate with hydraulic duty points and a complete bill of materials.',
       },
     ],
     calculator: {
@@ -56,7 +56,7 @@ export const TRANSLATIONS = {
       sectionSiteDesc: 'Solar irradiance and system losses govern your peak array requirement.',
       region: 'Region / City',
       psh: 'Peak Sun Hours (PSH)',
-      derating: 'Derating Factor',
+      derating: 'Array performance ratio',
       dieselPrice: 'Diesel Fuel Price',
       sectionHydraulic: 'Hydraulic & Well Parameters',
       sectionHydraulicDesc: 'Static level, drawdown, and pipe friction determine total dynamic head.',
@@ -92,7 +92,7 @@ export const TRANSLATIONS = {
         mpptWindow: 'String Vmp / Voc (cold)',
         ctaReport: 'Generate Client PDF Proposal',
         ctaBreakdown: 'Inspect Wiring & ROI',
-        withinLimit: 'IEC OK',
+        withinLimit: 'In Range',
         checkLimit: 'Check',
       },
       units: {
@@ -222,7 +222,7 @@ export const TRANSLATIONS = {
     },
     kpis: [
       { value: '3 د', label: 'متوسط وقت التصميم' },
-      { value: '±1.5%', label: 'دقة المعادلات' },
+      { value: 'مبدئي', label: 'تقدير تصميمي مبدئي' },
       { value: '100%', label: 'حيادي الموردين' },
       { value: 'PDF', label: 'تقرير عميل فوري' },
     ],
@@ -237,7 +237,7 @@ export const TRANSLATIONS = {
       },
       {
         title: 'عرض PDF فوري',
-        desc: 'صدّر ورقة بيانات هندسية نظيفة وحيادية تتضمن نقاط التشغيل المعتمدة وجدول الكميات الكامل.',
+        desc: 'صدّر تقديراً تصميمياً مبدئياً وحيادياً يتضمن نقاط التشغيل الهيدروليكية وجدول الكميات الكامل.',
       },
     ],
     calculator: {
@@ -251,7 +251,7 @@ export const TRANSLATIONS = {
       sectionSiteDesc: 'شدة الإشعاع الشمسي ومعامل الفواقد يحددان القدرة المطلوبة للمصفوفة.',
       region: 'المنطقة / المدينة',
       psh: 'ساعات الذروة الشمسية (PSH)',
-      derating: 'معامل الأداء (Derating)',
+      derating: 'نسبة أداء المصفوفة (PR)',
       dieselPrice: 'سعر لتر السولار',
       sectionHydraulic: 'معطيات البئر والهيدروليك',
       sectionHydraulicDesc: 'المنسوب الساكن وهبوط المياه والاحتكاك تحدد الرفع الديناميكي الكلي.',

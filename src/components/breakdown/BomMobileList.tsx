@@ -14,6 +14,8 @@ interface BomMobileListProps {
   reportLang: ReportLang;
   isExporting: boolean;
   exportError: string | null;
+  exportDisabled?: boolean;
+  exportBlockedReason?: string | null;
   onSelectFilter: (filter: FilterGroup) => void;
   onPriceInput: (itemId: string, rawValue: string) => void;
   onResetBomOverrides: () => void;
@@ -30,6 +32,8 @@ export function BomMobileList({
   reportLang,
   isExporting,
   exportError,
+  exportDisabled = false,
+  exportBlockedReason = null,
   onSelectFilter,
   onPriceInput,
   onResetBomOverrides,
@@ -151,13 +155,26 @@ export function BomMobileList({
             <ReportExportButton
               lang={reportLang}
               isExporting={isExporting}
+              disabled={exportDisabled}
               onExport={onExportPdf}
-              className={`h-10 px-3.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-65 text-white dark:bg-[#FFA233] dark:hover:bg-[#F59E0B] dark:text-[#0B1120] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`h-10 px-3.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-55 disabled:cursor-not-allowed text-white dark:bg-[#FFA233] dark:hover:bg-[#F59E0B] dark:text-[#0B1120] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 reportLang === 'ar' ? 'font-arabic' : ''
               }`}
             />
           </div>
         </div>
+        {exportBlockedReason && (
+          <p
+            role="alert"
+            dir={reportLang === 'ar' ? 'rtl' : 'ltr'}
+            data-testid="breakdown-mobile-export-blocked-msg"
+            className={`text-[11px] font-medium text-rose-700 dark:text-rose-300 leading-snug ${
+              reportLang === 'ar' ? 'font-arabic tracking-normal' : ''
+            }`}
+          >
+            {exportBlockedReason}
+          </p>
+        )}
         {exportError && (
           <p role="alert" className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
             {exportError}

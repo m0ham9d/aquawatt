@@ -265,25 +265,6 @@ input[type="range"].aqua-slider.hydro-slider::-moz-range-thumb {
   }
 }
 
-/* Holographic IEC QR Seal Sheen Sweep */
-@keyframes holoSheen {
-  0% {
-    transform: translateX(-140%) skewX(-22deg);
-    opacity: 0;
-  }
-  18% {
-    opacity: 0.85;
-  }
-  52% {
-    opacity: 0.65;
-  }
-  70%,
-  100% {
-    transform: translateX(240%) skewX(-22deg);
-    opacity: 0;
-  }
-}
-
 .animate-flow-dash {
   animation: flowDash 1.15s linear infinite;
 }
@@ -320,14 +301,6 @@ input[type="range"].aqua-slider.hydro-slider::-moz-range-thumb {
   animation: radarPing 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.9s infinite;
 }
 
-.animate-holo-sheen {
-  animation: holoSheen 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-.holo-stamp-card:hover .holo-sheen-layer {
-  animation: holoSheen 1.25s cubic-bezier(0.22, 1, 0.36, 1) 1;
-}
-
 /* Engineer's Light-Table Multi-Layered Elevation for A4 Sheet */
 .light-table-sheet {
   box-shadow:
@@ -354,14 +327,12 @@ input[type="range"].aqua-slider.hydro-slider::-moz-range-thumb {
   .animate-amber-alert-pulse,
   .animate-amber-dot-ping,
   .animate-radar-ping,
-  .animate-radar-ping-delayed,
-  .animate-holo-sheen,
-  .holo-stamp-card:hover .holo-sheen-layer {
+  .animate-radar-ping-delayed {
     animation: none;
   }
 }
 
-/* Crisp A4 Print CSS — prints ONLY the bankable certificate on white */
+/* Crisp A4 Print CSS — prints ONLY the preliminary design estimate on white */
 @media print {
   @page {
     size: A4 portrait;

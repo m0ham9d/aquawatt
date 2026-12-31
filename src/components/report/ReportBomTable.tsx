@@ -8,10 +8,12 @@ interface ReportBomTableProps {
   settings: ReportSettings;
   copy: ReportTranslation;
   docRef: string;
+  projectName?: string;
 }
 
-export function ReportBomTable({ result, settings, copy, docRef }: ReportBomTableProps) {
+export function ReportBomTable({ result, settings, copy, docRef, projectName }: ReportBomTableProps) {
   const isAr = copy.lang === 'ar';
+  const displayEngineer = settings.engineerName || projectName || '';
 
   return (
     <>
@@ -70,8 +72,8 @@ export function ReportBomTable({ result, settings, copy, docRef }: ReportBomTabl
           <p>{copy.footerDisclaimer}</p>
         </div>
         <div className={`${isAr ? 'sm:text-left' : 'sm:text-right'} shrink-0`}>
-          <div className="font-bold text-[#0F172A]">{settings.engineerName}</div>
-          <div dir="ltr" className="font-mono text-[9.5px] text-[#94A3B8]">{copy.verifyLabel}: {docRef}</div>
+          <div className="font-bold text-[#0F172A]">{displayEngineer}</div>
+          <div dir="ltr" className="font-mono text-[9.5px] text-[#94A3B8]">{copy.refLabel}: {docRef}</div>
         </div>
       </footer>
     </>

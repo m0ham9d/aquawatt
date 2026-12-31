@@ -54,7 +54,7 @@ export function LandingMobile({
         <div>
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border backdrop-blur-md font-mono text-[10.5px] font-semibold whitespace-nowrap bg-[#ECFDF5]/95 border-[#86EFAC] text-[#047857] dark:bg-[#0B1F1B]/90 dark:border-[#10B981]/35 dark:text-[#34D399]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
-            <span>IEC 61724 Verified Engine</span>
+            <span>Preliminary Sizing Engine</span>
           </span>
         </div>
 
@@ -65,7 +65,7 @@ export function LandingMobile({
         </h1>
 
         <p className="mt-2 text-[14px] sm:text-[15px] leading-[1.5] text-[#475569] dark:text-slate-400 max-w-md">
-          Size solar pumps, model hydraulics, and build bankable proposals with IEC-verified tools.
+          Size solar pumps, model hydraulics, and build preliminary design estimates.
         </p>
 
         <div className="mt-4 space-y-2.5">
@@ -151,7 +151,7 @@ export function LandingMobile({
               <BadgeCheck className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#0EA5E9]" />
             </span>
             <span className="text-[11px] font-semibold text-[#334155] dark:text-slate-300 whitespace-nowrap">
-              ±1.5% Accuracy
+              Preliminary Est.
             </span>
           </div>
           <div className="py-2.5 px-2 flex flex-col items-center justify-center text-center gap-1">
